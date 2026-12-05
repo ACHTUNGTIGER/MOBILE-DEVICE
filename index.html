@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ACHTUNG MOBILE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<title>ACHTUNG MOBILE</title>
+<style>
+:root{--bg:#0a0a0c;--pan:#16161a;--row:#111114;--red:#d1000f;--reddk:#6e0008;--txt:#f0f0f0;--mut:#8c8c94;--dim:#5a5a60;--grn:#4cc38a;--amb:#ffaa00;--ice:#58b4ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;padding-bottom:64px}
+header{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px}
+.logo{font-weight:900;font-size:20px;letter-spacing:.5px}.logo i{display:block;width:30px;height:3px;background:var(--red);margin-top:1px}
+.v1{font-size:11px;color:var(--red);font-weight:bold;border:1px solid var(--reddk);padding:1px 6px}
+.ro{margin-left:auto;font-size:10px;color:var(--mut);border:1px solid #333;padding:3px 7px;border-radius:10px}
+h3{font-size:12px;font-weight:bold;color:var(--red);margin:14px 16px 6px;letter-spacing:.3px}
+.card{background:var(--pan);margin:0 12px 10px;padding:12px 14px;border-left:3px solid var(--red);border-radius:2px}
+.card.g{border-left-color:var(--grn)}.card.a{border-left-color:var(--amb)}.card.d{border-left-color:#333;opacity:.7}
+.card.btn{cursor:pointer}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:6px 0;border-bottom:1px solid #1f1f24;gap:10px}
+.row:last-child{border-bottom:0}.row .v{text-align:right}
+.mut{color:var(--mut)}.dim{color:var(--dim)}.grn{color:var(--grn)}.red{color:var(--red)}.amb{color:var(--amb)}.ice{color:var(--ice)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:5px;margin-right:6px;vertical-align:middle}
+.name{font-size:16px;font-weight:bold}
+.pill{font-size:10px;padding:2px 8px;border-radius:9px;background:#26262c;color:#ccc}.pill.on{background:#30000a;color:#ff6b6b}
+.gauges{display:flex;gap:8px;margin:0 12px 10px}.gg{flex:1;background:var(--pan);padding:10px;text-align:center;border-radius:2px}
+.gg b{display:block;font-size:20px}.gg span{font-size:11px;color:var(--mut)}
+.bar{height:4px;background:#26262c;margin-top:6px;border-radius:2px;overflow:hidden}.bar i{display:block;height:4px;background:var(--red)}
+.log{background:#000;margin:0 12px;padding:9px 11px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#ff6a6a;line-height:17px;max-height:40vh;overflow:auto;border-radius:2px}
+.log .t{color:#666}
+.seg{display:flex;margin:4px 12px 8px;background:var(--pan);border:1px solid #26262c;border-radius:2px;overflow:hidden}
+.seg div{flex:1;text-align:center;padding:10px 0;font-size:13px;font-weight:bold;color:var(--mut)}.seg .on{background:#30000a;color:#fff;border-bottom:2px solid var(--red)}
+.btn{display:block;width:calc(100% - 24px);margin:8px 12px;padding:14px;border:0;border-radius:2px;background:var(--red);color:#fff;font-weight:bold;font-size:15px;text-align:center}
+.btn.s{background:var(--pan);border:1px solid var(--reddk);color:var(--txt)}
+.note{font-size:12.5px;color:var(--mut);padding:0 16px;line-height:19px}
+.tabs{position:fixed;bottom:0;left:0;right:0;height:64px;background:#000;display:flex;border-top:1px solid #1a1a1e;padding-bottom:env(safe-area-inset-bottom)}
+.tabs div{flex:1;text-align:center;font-size:11px;color:var(--mut);padding-top:10px}.tabs div b{display:block;font-size:18px;margin-bottom:1px}
+.tabs .on{color:#fff}.tabs .on b{color:var(--red)}
+input,textarea{width:calc(100% - 24px);margin:0 12px 10px;background:var(--row);color:var(--txt);border:1px solid #333;border-radius:2px;padding:12px;font-size:14px;font-family:ui-monospace,monospace}
+.hide{display:none}
+.back{font-size:12px;color:var(--mut);margin-bottom:2px}
+#toast{position:fixed;left:12px;right:12px;bottom:76px;background:#222;color:#fff;padding:12px;border-radius:6px;font-size:13px;text-align:center;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+video{width:calc(100% - 24px);margin:0 12px;border-radius:4px;background:#000}
+#updbar{background:var(--red);color:#fff;font-size:13px;font-weight:bold;padding:9px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+#updbar .x{opacity:.85;font-weight:normal}
+.tabs div .dotu{position:absolute;top:6px;right:22px;width:9px;height:9px;background:var(--red);border-radius:50%;border:1.5px solid #000}
+.seclabel{font-size:11px;font-weight:bold;color:var(--mut);letter-spacing:.3px;margin:12px 16px 6px}
+.card.a{border-left-color:var(--amb)}.card.ok{border-left-color:var(--grn)}
+.btn.ok{background:#1c2b1f;border:1px solid #2e5a3a;color:var(--grn)}
+.pill{font-size:11px;padding:2px 8px;border-radius:10px;background:#231b0a;color:var(--amb)}
+#instbar{background:#101216;border-bottom:1px solid #23262e;padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--txt)}
+#instbar b{color:var(--red)}
+#instbar .ibtn{margin-left:auto;background:var(--red);color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:bold;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="instbar" class="hide"></div>
+<div id="updbar" class="hide" onclick="go('upd')"></div>
+<div id="app"></div>
+<div id="toast"></div>
+<nav class="tabs" id="tabs"></nav>
+
+<script>
+"use strict";
+const S = { master:null, token:null, owner:'', repo:'', pcs:[], tab:'list', group:'yonetici', open:null, timer:null, listTimer:null };
+const LS = 'achtung-mobile-cfg';
+// bu telefonun cihaz kimligi (yalnizca burada saklanir; bilgisayarda onay icin kullanilir)
+let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e){}
+if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
+let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
+if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
+const MOB_VER='V1';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
+const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
+const updbarEl = document.getElementById('updbar');
+S.mobLatest='';   // bilgisayardan okunan en yeni mobil surum
+
+function toast(t){ toastEl.textContent=t; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>toastEl.classList.remove('show'),2600); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtRate(b){ b=+b||0; if(b>=1048576) return (b/1048576).toFixed(1)+' MB/s'; if(b>=1024) return Math.round(b/1024)+' KB/s'; return b+' B/s'; }
+
+// ---- kalici ayar ----
+function saveCfg(){ try{ localStorage.setItem(LS, JSON.stringify({owner:S.owner,repo:S.repo,token:S.token,master:S.master})); }catch(e){} }
+function loadCfg(){ try{ const c=JSON.parse(localStorage.getItem(LS)||'null'); if(c&&c.token&&c.master){ S.owner=c.owner;S.repo=c.repo;S.token=c.token;S.master=c.master; return true; } }catch(e){} return false; }
+
+// ---- kripto (AES-256-CBC, IV ilk 16 bayt; paneldeki .NET Aes ile ayni) ----
+function b64ToBuf(b){ const s=atob(b); const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i); return a; }
+async function decKey(encB64){
+  try{
+    const raw=b64ToBuf(encB64); const iv=raw.slice(0,16); const ct=raw.slice(16);
+    const key=await crypto.subtle.importKey('raw', b64ToBuf(S.master), {name:'AES-CBC'}, false, ['decrypt']);
+    const pt=await crypto.subtle.decrypt({name:'AES-CBC',iv}, key, ct);
+    return new TextDecoder().decode(pt);
+  }catch(e){ return null; }
+}
+
+// ---- eslestirme ----
+function parseCode(code){
+  code=(code||'').trim();
+  if(!code.startsWith('ACHTUNGM1:')) return null;
+  try{ const j=JSON.parse(new TextDecoder().decode(b64ToBuf(code.slice(10)))); if(j.o&&j.r&&j.t&&j.m) return j; }catch(e){}
+  return null;
+}
+function applyCode(code){
+  const j=parseCode(code);
+  if(!j){ toast('Kod anlaşılmadı. Panelden kodu yeniden kopyala.'); return false; }
+  S.owner=j.o; S.repo=j.r; S.token=j.t; S.master=j.m; saveCfg();
+  toast('Eşleştirildi.'); loadPcs(); render('list'); return true;
+}
+
+// ---- depodan bilgisayarlari oku ----
+async function gh(path){
+  const r=await fetch(`https://api.github.com/repos/${S.owner}/${S.repo}/contents/${path}`,
+    {headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github+json','User-Agent':'ACHTUNG-Mobile'}});
+  if(!r.ok) throw new Error('gh '+r.status);
+  return r.json();
+}
+// base64 (GitHub contents) -> UTF-8 metin
+function b64json(content){
+  let s=String(content||'').replace(/\s+/g,'');
+  let bin=atob(s);
+  let t; try{ t=decodeURIComponent(escape(bin)); }catch(e){ t=bin; }
+  return JSON.parse(t);
+}
+async function loadPcs(){
+  if(!S.token) return;
+  let list=[]; S.lastErr='';
+  try{ list=await gh('mobil'); }catch(e){ list=[]; if(String(e).indexOf('404')<0) S.lastErr='Depo okunamadı ('+e+')'; }
+  const files=(Array.isArray(list)?list:[]).filter(f=>f&&f.name&&f.name.endsWith('.json'));
+  const out=[];
+  for(const f of files){
+    try{
+      // Ozel depo icin güvenilir yol: contents API + base64 (download_url'e Authorization eklemek GitHub raw'da reddedilebilir)
+      const x=await gh('mobil/'+encodeURIComponent(f.name));
+      const j=b64json(x.content);
+      const key=await decKey(j.ek);
+      out.push({id:f.name.replace('.json',''), ad:j.ad||'Bilgisayar', rol:j.rol||'yonetici', adres:j.adres, key, surum:j.surum||'', ts:j.ts});
+    }catch(e){ S.lastErr='Bilgisayar kaydı okunamadı ('+e+')'; }
+  }
+  // guncelleme: en yuksek surum "en guncel" sayilir
+  const vers=out.map(p=>p.surum).filter(Boolean).sort();
+  const newest=vers.length?vers[vers.length-1]:'';
+  out.forEach(p=>{ p.guncelVar = p.surum && newest && p.surum<newest; p.newest=newest; });
+  S.pcs=out; S.pcLoaded=true;
+  if(S.tab==='list') render('list');
+}
+
+// ---- bir bilgisayardan canli durum ----
+async function poll(pc, cmd){
+  if(!pc||!pc.adres||!pc.key) return null;
+  try{
+    let url=`https://${pc.adres}.trycloudflare.com/m?k=${encodeURIComponent(pc.key)}&dev=${encodeURIComponent(DEV)}&ad=${encodeURIComponent(DEVNAME)}&mv=${encodeURIComponent(MOB_VER)}`;
+    if(PUSHSUB) url+=`&push=${encodeURIComponent(PUSHSUB)}`;
+    if(S.kod) url+=`&kod=${encodeURIComponent(S.kod)}`;
+    if(cmd) url+=`&cmd=${encodeURIComponent(cmd)}`;
+    const r=await fetch(url,{cache:'no-store'});
+    if(!r.ok) return {_off:true};
+    const d=await r.json();
+    if(d&&d.mobVer){ S.mobLatest=d.mobVer; updateBanner(); }
+    return d;
+  }catch(e){ return {_off:true}; }
+}
+// pc tabanli adres (ayni oturumdaki canli PC)
+function pcBase(pc){ return pc&&pc.adres? `https://${pc.adres}.trycloudflare.com` : ''; }
+// durum yanitlarini insan diline cevir (onay bekliyor / dolu / reddedildi)
+function statusMsg(d){
+  if(!d) return null;
+  if(d.durum==='onay-bekliyor') return {t:'Bilgisayarda onay bekleniyor…', s:'Bu bilgisayarda "yeni cihaz" uyarısı çıktı; oradan İzin ver de.', c:'amb'};
+  if(d.durum==='dolu') return {t:'Cihaz sınırı dolu', s:`Bu bilgisayar en fazla ${d.sinir||''} cihaz kabul ediyor. Bilgisayarda ACHTUNG MOBILE > Eşleşmeleri sıfırla deyip yeniden eşleştir.`, c:'amb'};
+  if(d.durum==='reddedildi') return {t:'Bu cihaz reddedildi', s:'Bilgisayarda bu cihaza izin verilmedi.', c:'red'};
+  if(d.hata==='anahtar') return {t:'Kod geçersiz', s:'Eşleştirmeyi panelden yenile.', c:'amb'};
+  return null;
+}
+
+// ================= EKRANLAR =================
+function render(tab){
+  if(tab) S.tab=tab;
+  stopTimers();
+  if(!S.token){ updateBanner(); return renderPair(); }
+  if(S.tab==='list') renderList();
+  else if(S.tab==='live') renderLive();
+  else if(S.tab==='hw') renderHw();
+  else if(S.tab==='upd') renderUpd();
+  else if(S.tab==='set') renderSet();
+  renderTabs();
+  updateBanner();
+}
+function renderTabs(){
+  if(!S.token){ tabsEl.innerHTML=''; return; }
+  const u=updAvail();
+  const t=[['list','▣','Bilgisayar'],['live','≋','Canlı'],['hw','◱','Donanım'],['upd','⭳','Güncelleme'],['set','☰','Ayarlar']];
+  tabsEl.innerHTML=t.map(([k,ic,lb])=>`<div class="${S.tab===k?'on':''}" onclick="go('${k}')">${(k==='upd'&&(u.mob||u.desk)&&S.tab!=='upd')?'<span class="dotu"></span>':''}<b>${ic}</b>${lb}</div>`).join('');
+}
+// hangi guncellemeler var? mob: mobil uygulama, desk: en az bir bilgisayarda kurulmamis masaustu guncellemesi
+function updAvail(){
+  const mob = !!(S.mobLatest && S.mobLatest!==MOB_VER);
+  const desk = (S.pcs||[]).some(p=>p.guncelVar);
+  return {mob, desk};
+}
+function updateBanner(){
+  if(!updbarEl) return;
+  if(!S.token){ updbarEl.classList.add('hide'); return; }
+  const u=updAvail();
+  if((u.mob||u.desk) && S.tab!=='upd'){ updbarEl.innerHTML='● Yeni güncelleme mevcut <span class="x">Güncelleme ›</span>'; updbarEl.classList.remove('hide'); }
+  else updbarEl.classList.add('hide');
+}
+window.go=function(k){ if(k!=='live'&&k!=='hw') S.open=null; render(k); };
+
+function head(ro){ return `<header><div class="logo">ACHTUNG<i></i></div><span class="v1">${esc(MOB_VER)}</span>${ro?`<span class="ro">${ro}</span>`:''}</header>`; }
+
+function renderPair(){
+  tabsEl.innerHTML='';
+  app.innerHTML = head('') +
+   `<h3>BİLGİSAYAR EKLE</h3>
+    <div class="note">Bilgisayarındaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> sayfasını aç, <b>Telefonu eşleştir</b> altındaki kodu kopyala ve buraya yapıştır. (QR okutma, bu web sürümünde kameran destekliyorsa çalışır.)</div>
+    <textarea id="code" rows="4" placeholder="ACHTUNGM1:..."></textarea>
+    <button class="btn" onclick="document.getElementById('code')&&applyCode(document.getElementById('code').value)">EŞLEŞTİR</button>
+    <button class="btn s" onclick="scanQr()">QR okut (kamera)</button>
+    <div id="scan"></div>
+    <div class="note" style="margin-top:14px">Bu uygulama <b>yalnızca izleme</b> yapar: bilgisayara hiçbir komut gönderemez. Eşleştirme kodu ve okuma anahtarı yalnızca bu telefonda saklanır.</div>`;
+}
+async function scanQr(){
+  const box=document.getElementById('scan');
+  if(!('BarcodeDetector' in window)){ box.innerHTML='<div class="note amb">Bu tarayıcı kamerayla QR okumayı desteklemiyor; kodu elle yapıştır. (Kamera okuma, uygulama mağaza sürümünde gelecek.)</div>'; return; }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    box.innerHTML='<video id="v" autoplay playsinline muted></video>';
+    const v=document.getElementById('v'); v.srcObject=stream;
+    const det=new BarcodeDetector({formats:['qr_code']});
+    const loop=async()=>{
+      if(!document.getElementById('v')) return;
+      try{ const codes=await det.detect(v); if(codes.length){ stream.getTracks().forEach(t=>t.stop()); if(applyCode(codes[0].rawValue)) return; } }catch(e){}
+      requestAnimationFrame(loop);
+    };
+    v.onloadedmetadata=()=>loop();
+  }catch(e){ box.innerHTML='<div class="note amb">Kameraya erişilemedi; kodu elle yapıştır.</div>'; }
+}
+
+function renderList(){
+  const groups={yonetici:[],kullanici:[]};
+  S.pcs.forEach(p=>(groups[p.rol]||groups.yonetici).push(p));
+  const g=S.group;
+  app.innerHTML = head('● YALNIZCA İZLEME') +
+   `<div class="seg"><div class="${g==='yonetici'?'on':''}" onclick="setGroup('yonetici')">YÖNETİCİ PANELİ · ${groups.yonetici.length}</div><div class="${g==='kullanici'?'on':''}" onclick="setGroup('kullanici')">KULLANICI PANELİ · ${groups.kullanici.length}</div></div>`
+   + (groups[g].length? groups[g].map(pcCard).join('') : `<div class="note">Bu grupta bilgisayar yok.${g==='kullanici'?' Arkadaşını panelden "Önizleme daveti" ile çağır.':''}</div>`)
+   + ((!S.pcs.length && g==='yonetici')? `<div class="note amb">Bilgisayar görünmüyor. Bilgisayardaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> açık ve durum satırı <b>"● Açık"</b> olmalı (adres yayınlanınca telefon bulur). ${S.lastErr?('<br>Ayrıntı: '+esc(S.lastErr)):''}<br><span class="dim">Yenilemek için bu sekmeye tekrar dokun.</span></div>`:'')
+   + `<button class="btn s" onclick="loadPcs()">Yenile</button>
+      <button class="btn s" onclick="go_pair()">+ Bilgisayar ekle</button>
+      <button class="btn s" onclick="logout()" style="color:#ff6b6b;border-color:#5a2730">Çıkış yap (eşleşmeyi kaldır)</button>
+      <div class="note">Kendi bilgisayarların onaysız izlenir. Arkadaşının bilgisayarı için o bir kez izin verir. "Çıkış yap" bu telefondaki eşleşmeyi siler.</div>`;
+  S.pcs.forEach(p=>refreshCard(p));
+}
+window.setGroup=function(g){ S.group=g; renderList(); };
+window.go_pair=function(){ S.token=null; render(); };
+window.logout=function(){
+  if(!confirm('Çıkış yapılsın mı? Bu telefondaki eşleşme bilgisi silinir; yeniden girmek için bağlantı kodunu tekrar okutman gerekir.')) return;
+  try{ if(S.timer){clearInterval(S.timer);S.timer=null;} }catch(e){}
+  S.owner=null; S.repo=null; S.token=null; S.master=null; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
+  try{ localStorage.removeItem(LS); }catch(e){}
+  try{ toast('Çıkış yapıldı.'); }catch(e){}
+  render();
+};
+function pcCard(p){
+  return `<div class="card btn ${p.key?'':'d'}" id="c_${p.id}" onclick="openPc('${p.id}')">
+    <div class="row"><span class="name">${esc(p.ad)}</span><span id="s_${p.id}" class="mut">…</span></div>
+    <div class="row"><span class="mut">${p.rol==='yonetici'?'Yönetici':'Kullanıcı'} · ${esc(p.surum)}</span><span id="pill_${p.id}"></span></div>
+    ${p.guncelVar?`<div class="row"><span class="amb">⚠ kurmadığı güncelleme var (${esc(p.newest)})</span><span></span></div>`:''}
+    <div class="row"><span class="mut">İşlemci · Ekran · Bellek</span><span class="v mut" id="m_${p.id}">—</span></div>
+  </div>`;
+}
+async function refreshCard(p){
+  const d=await poll(p);
+  const se=document.getElementById('s_'+p.id), me=document.getElementById('m_'+p.id), pe=document.getElementById('pill_'+p.id);
+  if(!se) return;
+  if(!d||d._off){ se.innerHTML='<span class="dim">● çevrimdışı</span>'; me.textContent='—'; return; }
+  const sm0=statusMsg(d); if(sm0){ se.innerHTML=`<span class="${sm0.c}">${esc(sm0.t)}</span>`; me.textContent=''; if(pe)pe.innerHTML=''; return; }
+  se.innerHTML='<span class="grn">● çevrimiçi</span>';
+  const o=d.olcum||{};
+  me.textContent = `%${o.cpu??'—'} · %${o.gpu??'—'} · ${o.memUsed!=null?Math.round(100*o.memUsed/(o.memTotal||1))+'%':'—'}`;
+  if(pe){ const gm=(d.ayarlar||[]).find(a=>a.k==='Oyun modu'); pe.innerHTML = d.oyun? `<span class="pill on">${esc(d.oyun)}</span>` : (gm&&gm.on?'<span class="pill on">OYUN MODU</span>':'<span class="pill">boşta</span>'); }
+}
+window.openPc=function(id){ S.open=S.pcs.find(p=>p.id===id)||null; render('live'); };
+
+function renderLive(){
+  const p=S.open; if(!p){ return render('list'); }
+  app.innerHTML = head('● İZLEME') +
+   `<header style="padding-top:4px"><div><div class="back" onclick="go('list')">‹ Bilgisayarlar</div><div class="name" id="ln">${esc(p.ad)} <span class="grn" style="font-size:12px" id="lst">●</span></div></div></header>
+    <div id="live"></div>`;
+  const tick=async()=>{
+    const d=await poll(p); const box=document.getElementById('live'); if(!box) return;
+    if(!d||d._off){ const e=document.getElementById('lst'); if(e)e.outerHTML='<span class="dim" style="font-size:12px">çevrimdışı</span>'; box.innerHTML='<div class="note">Bilgisayar çevrimdışı ya da ACHTUNG kapalı.</div>'; return; }
+    if((d.durum==='onay-bekliyor'&&d.kodIste)||d.durum==='kod-yanlis'){
+      if(S.timer){ clearInterval(S.timer); S.timer=null; }   // yazarken poll alani silmesin
+      if(!document.getElementById('kodin') || S._kodErr!==d.durum){
+        S._kodErr=d.durum;
+        const err = d.durum==='kod-yanlis' ? `<div class="note" style="padding:0 0 6px;color:#ff6b6b">Kod yanlış ya da süresi geçti. Bilgisayardaki güncel kodu gir.</div>` : '';
+        box.innerHTML = `<div class="card a"><div class="row"><b class="amb">6 haneli eşleştirme kodu</b></div>
+          <div class="note" style="padding:6px 0">Bu bilgisayarın ACHTUNG MOBILE ekranındaki 6 haneli kodu gir (30 sn'de bir yenilenir). Acele etme; yazarken silinmez.</div>
+          ${err}
+          <input id="kodin" inputmode="numeric" maxlength="6" placeholder="— — — — — —" style="width:100%;box-sizing:border-box;font-size:22px;letter-spacing:6px;text-align:center;padding:10px;border-radius:10px;border:1px solid #333;background:#111;color:#fff">
+          <button class="btn" style="margin-top:8px;width:100%" onclick="submitKod()">Eşleştir</button></div>`;
+        const ki=document.getElementById('kodin'); if(ki){ ki.value=''; ki.focus(); }
+      }
+      return;
+    }
+    { const sm=statusMsg(d); if(sm){ box.innerHTML=`<div class="card a"><div class="row"><b class="${sm.c}">${esc(sm.t)}</b></div><div class="note" style="padding:6px 0 0">${esc(sm.s)}</div></div>`; return; } }
+    S.kod=''; S._kodErr=null; if(!S.timer) S.timer=setInterval(tick,2000);
+    const o=d.olcum||{};
+    const upd = d.guncelVar? `<div class="card a"><div class="row"><b class="amb">⚠ Kurmadığı güncelleme var</b><span class="amb">${esc(d.guncelSurum||p.newest)}</span></div><div class="row"><span class="mut">Bu bilgisayar</span><span>${esc(d.surum)}</span></div><div class="row"><span class="dim" style="font-size:12px">Uzaktan kuramazsın; yalnızca görürsün</span><span></span></div></div>`:'';
+    box.innerHTML = upd +
+     `<div class="gauges">
+        <div class="gg"><span>İşlemci</span><b>%${o.cpu??'—'}</b><span class="ice">${o.cpuTemp?o.cpuTemp+' °C':''}</span><div class="bar"><i style="width:${o.cpu||0}%"></i></div></div>
+        <div class="gg"><span>Ekran kartı</span><b>%${o.gpu??'—'}</b><span class="ice">${o.gpuTemp?o.gpuTemp+' °C':''}</span><div class="bar"><i style="width:${o.gpu||0}%"></i></div></div>
+        <div class="gg"><span>Bellek</span><b>${o.memUsed??'—'}</b><span>/ ${o.memTotal??'—'} GB</span><div class="bar"><i style="width:${o.memTotal?100*o.memUsed/o.memTotal:0}%;background:#d6a85c"></i></div></div>
+      </div>
+      <div class="card">${d.oyun?`<div class="row"><span class="mut">Oyun</span><span>${esc(d.oyun)}</span></div>`:''}
+        <div class="row"><span class="mut">Ağ</span><span class="v">${o.netRx!=null?'↓ '+fmtRate(o.netRx)+'  ↑ '+fmtRate(o.netTx):'—'}</span></div>
+        ${o.diskAct!=null?`<div class="row"><span class="mut">Disk etkin</span><span>%${o.diskAct}</span></div>`:''}</div>
+      <h3>PANEL AKIŞI</h3>
+      <div class="log">${(d.akis||[]).slice(-40).map(l=>{const m=String(l).match(/^\[?(\d{2}:\d{2}(:\d{2})?)\]?\s*(.*)$/); return m?`<span class="t">${m[1]}</span> ${esc(m[3])}`:esc(l);}).join('<br>')||'<span class="dim">—</span>'}</div>
+      <div class="note">Son 40 satır · yalnızca izleme · dosya adları ve kişisel bilgiler akışa konmaz.</div>`;
+    const lst=document.getElementById('lst'); if(lst) lst.className='grn';
+  };
+  window._retick=tick; tick(); S.timer=setInterval(tick,2000);
+}
+window.submitKod=function(){
+  const ki=document.getElementById('kodin'); if(!ki) return;
+  const v=(ki.value||'').replace(/\D/g,'').slice(0,6);
+  if(v.length!==6){ toast('6 haneli kodu gir.'); return; }
+  S.kod=v; S._kodErr=null; toast('Kod gönderiliyor…'); if(window._retick) window._retick();
+};
+
+function renderHw(){
+  const p=S.open||S.pcs[0]; if(!p){ return render('list'); }
+  app.innerHTML = head('● İZLEME') + `<header style="padding-top:4px"><div><div class="back" onclick="go('list')">‹ ${esc(p.ad)}</div><div class="name">Donanım</div></div></header><div id="hw"><div class="note">Yükleniyor…</div></div>`;
+  const tick=async()=>{
+    const d=await poll(p); const box=document.getElementById('hw'); if(!box) return;
+    if(!d||d._off){ box.innerHTML='<div class="note">Çevrimdışı.</div>'; return; }
+    { const sm=statusMsg(d); if(sm){ box.innerHTML=`<div class="card a"><b class="${sm.c}">${esc(sm.t)}</b><div class="note" style="padding:6px 0 0">${esc(sm.s)}</div></div>`; return; } }
+    const h=d.donanim||{}, o=d.olcum||{};
+    const disks=(h.diskler||[]).map(dk=>`<div class="row"><span class="mut">Disk ${esc(dk.ad)}</span><span>${dk.dolu} / ${dk.toplam} GB</span></div>`).join('');
+    box.innerHTML =
+     `<h3>İŞLEMCİ</h3><div class="card"><div class="row"><span class="mut">${esc(h.cpu||'—')}</span><span>${h.cekirdek||'?'} çek. / ${h.isParcacik||'?'}</span></div>
+        <div class="row"><span class="mut">Kullanım</span><span>%${o.cpu??'—'}${o.cpuTemp?' · '+o.cpuTemp+' °C':''}</span></div></div>
+      <h3>EKRAN KARTI</h3><div class="card"><div class="row"><span class="mut">${esc(h.gpu||'—')}</span><span>${h.vram?h.vram+' GB':''}</span></div>
+        <div class="row"><span class="mut">Kullanım · Bellek</span><span>%${o.gpu??'—'}${o.vramTotal?' · '+o.vramUsed+'/'+o.vramTotal+' GB':''}</span></div>
+        <div class="row"><span class="mut">Sıcaklık · Güç</span><span><span class="ice">${o.gpuTemp?o.gpuTemp+' °C':'—'}</span>${o.gpuW?' · '+o.gpuW+' W':''}</span></div></div>
+      <h3>BELLEK · DEPOLAMA</h3><div class="card"><div class="row"><span class="mut">RAM</span><span>${h.ram||'—'} GB · %${o.memTotal?Math.round(100*o.memUsed/o.memTotal):'—'}</span></div>${disks||(h.disk?`<div class="row"><span class="mut">Disk</span><span>${esc(h.disk)}</span></div>`:'')}</div>
+      <h3>EKRAN · ANAKART</h3><div class="card"><div class="row"><span class="mut">Çözünürlük · Hz</span><span>${esc(h.cozunurluk||'—')}${h.hz?' · '+h.hz+' Hz':''}</span></div>
+        <div class="row"><span class="mut">Anakart</span><span>${esc(h.anakart||'—')}</span></div></div>
+      <div class="note">Donanım bilgisi ACHTUNG panelinin ölçümlerinden gelir; ek program kurulmaz.</div>`;
+  };
+  tick(); S.timer=setInterval(tick,3000);
+}
+
+function renderSet(){
+  const p=S.open||S.pcs[0];
+  app.innerHTML = head('● İZLEME') + `<header style="padding-top:4px"><div><div class="back" onclick="go('list')">‹ ${p?esc(p.ad):''}</div><div class="name">Aktif ayarlar</div></div></header><div id="set"><div class="note">${p?'Yükleniyor…':'Bir bilgisayar seç.'}</div></div>`;
+  if(!p) return;
+  const tick=async()=>{
+    const d=await poll(p); const box=document.getElementById('set'); if(!box) return;
+    if(!d||d._off){ box.innerHTML='<div class="note">Çevrimdışı.</div>'; return; }
+    { const sm=statusMsg(d); if(sm){ box.innerHTML=`<div class="card a"><b class="${sm.c}">${esc(sm.t)}</b><div class="note" style="padding:6px 0 0">${esc(sm.s)}</div></div>`; return; } }
+    const rows=(d.ayarlar||[]).map(a=>`<div class="row"><span>${a.on?'<span class="dot" style="background:var(--red)"></span>':'<span class="dot" style="background:#555"></span>'}${esc(a.k)}</span><span class="v ${a.on?'grn':'dim'}">${esc(a.v)}</span></div>`).join('');
+    box.innerHTML = `<h3>DURUM</h3><div class="card g">${rows||'<div class="row"><span class="dim">—</span></div>'}</div>
+      <div class="card"><div class="row"><span>Sürüm</span><span>${esc(d.surum)}${d.guncelVar?' <span class="amb">· güncelleme var</span>':''}</span></div></div>
+      <div class="note">Bu bir durum görünümüdür; telefondan hiçbir ayar değiştirilemez.</div>`;
+  };
+  tick(); S.timer=setInterval(tick,3000);
+}
+
+// ---- GÜNCELLEME sekmesi: mobil uygulama + masaustu, tek ekranda ----
+function renderUpd(){
+  app.innerHTML = head('') + `<h3>GÜNCELLEME</h3><div id="upd"><div class="note">Denetleniyor…</div></div>`;
+  const tick=async()=>{
+    const box=document.getElementById('upd'); if(!box) return;
+    const live=[];
+    for(const p of (S.pcs||[])){ const d=await poll(p); live.push({p,d}); }
+    const onAdmin = live.find(x=>x.d && !x.d._off && x.d.rol==='yonetici') || live.find(x=>x.d && !x.d._off);
+    const latest = S.mobLatest || (onAdmin&&onAdmin.d.mobVer) || '';
+    const mobNew = latest && latest!==MOB_VER;
+    let html = `<div class="seclabel">MOBİL UYGULAMA (bu telefon)</div>`;
+    if(mobNew && onAdmin){
+      window._mobPc = onAdmin.p;
+      html += `<div class="card a"><div class="row"><b>ACHTUNG ${esc(latest)} yayınlandı</b><span class="amb">${esc(latest)}</span></div>`+
+        `<div class="row"><span class="mut">Yüklü: ${esc(MOB_VER)}</span><span></span></div>`+
+        `<button class="btn" onclick="doMobUpdate(window._mobPc)">${esc(latest)}'yi telefona kur</button></div>`;
+    } else {
+      html += `<div class="card ok"><div class="row"><b class="grn">Uygulaman güncel</b><span class="grn">✓ ${esc(MOB_VER)}</span></div></div>`;
+    }
+    html += `<div class="seclabel">MASAÜSTÜ — ACHTUNG OS (bilgisayarların)</div>`;
+    if(!live.length){ html += `<div class="note">Eşleşmiş bilgisayar yok.</div>`; }
+    for(const x of live){
+      const nm=esc(x.p.ad);
+      if(x.d && x.d._off){ html += `<div class="card"><div class="row"><b>${nm}</b><span class="mut">çevrimdışı</span></div></div>`; continue; }
+      const guncelVar = x.d? x.d.guncelVar : x.p.guncelVar;
+      if(guncelVar){
+        const canKur = !!(x.d && x.d.kurIzin);
+        if(x.p&&x.p.id) window['_pc_'+x.p.id]=x.p;
+        html += `<div class="card a"><div class="row"><b>${nm}</b><span class="amb">${esc((x.d&&x.d.guncelSurum)||x.p.newest||'yeni')} hazır</span></div>`+
+          `<div class="row"><span class="mut">Kurulu: ${esc((x.d&&x.d.surum)||x.p.surum)} · çevrimiçi</span><span></span></div>`+
+          (canKur
+            ? `<button class="btn" onclick="doPcInstall(window['_pc_${esc(x.p.id)}'])">Bilgisayara kur</button><div class="note" style="color:var(--dim)">İzin verildiği için uzaktan kurulabilir; kurulum bilgisayarda çalışır.</div>`
+            : `<div class="row"><span class="pill">Bilgisayarda kurulur</span><span></span></div><div class="note" style="color:var(--dim)">Telefondan kurmak için bilgisayarda ACHTUNG MOBILE &gt; "Telefondan güncelleme kurmaya izin ver"i aç.</div>`)+
+          `</div>`;
+      } else {
+        html += `<div class="card ok"><div class="row"><b>${nm}</b><span class="grn">✓ ${esc((x.d&&x.d.surum)||x.p.surum)}</span></div><div class="row"><span class="mut">Güncel</span><span></span></div></div>`;
+      }
+    }
+    html += `<button class="btn ok" onclick="renderUpd()">Yeniden denetle</button>`;
+    if(onAdmin){ window._pushPc=onAdmin.p; html += `<div class="note" style="margin-top:10px">Uygulama kapalıyken de haber almak için <b onclick="enablePush(window._pushPc)" style="color:var(--red)">bildirimleri aç</b>. Yönetici bilgisayarı açıkken gönderir; iOS'ta uygulama ana ekrana ekli olmalı.</div>`; }
+    box.innerHTML = html; renderTabs(); updateBanner();
+  };
+  tick();
+}
+async function doMobUpdate(pc){
+  try{
+    const base=pcBase(pc); if(!base){ toast('Bilgisayar çevrimdışı.'); return; }
+    toast('Güncelleniyor…');
+    const r=await fetch(base+'/app',{cache:'no-store'}); if(!r.ok){ toast('Güncelleme alınamadı.'); return; }
+    const txt=await r.text();
+    if('caches' in window){ try{ const c=await caches.open('achtung-mobile-v1'); await c.put('/app', new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}})); }catch(e){} }
+    setTimeout(()=>location.reload(), 500);
+  }catch(e){ toast('Güncelleme hatası.'); }
+}
+async function doPcInstall(pc){
+  if(!pc){ toast('Bilgisayar bulunamadı.'); return; }
+  toast('Bilgisayara gönderiliyor…');
+  const d=await poll(pc,'kur-masaustu');
+  if(!d||d._off){ toast('Bilgisayar çevrimdışı.'); return; }
+  if(d.kur==='baslatildi') toast('Bilgisayarda kurulum başladı.');
+  else if(d.kur==='izin-yok') toast('Bilgisayarda "telefondan kur" izni kapalı.');
+  else if(d.kur==='guncel') toast('Bilgisayar zaten güncel.');
+  else toast('Kurulum başlatılamadı.');
+  setTimeout(()=>{ if(S.tab==='upd') renderUpd(); }, 1800);
+}
+function _u8(b64){ b64=String(b64).replace(/-/g,'+').replace(/_/g,'/'); const pad='='.repeat((4-b64.length%4)%4); const s=atob(b64+pad); const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i); return a; }
+async function enablePush(pc){
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)){ toast('Bu tarayıcı bildirimi desteklemiyor.'); return; }
+    const perm=await Notification.requestPermission(); if(perm!=='granted'){ toast('Bildirim izni verilmedi.'); return; }
+    const base=pcBase(pc); if(!base){ toast('Bilgisayar çevrimdışı.'); return; }
+    const vr=await (await fetch(base+'/vapid',{cache:'no-store'})).json(); if(!vr||!vr.key){ toast('Anahtar alınamadı.'); return; }
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription(); if(!sub){ sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:_u8(vr.key)}); }
+    PUSHSUB=btoa(JSON.stringify(sub)); try{localStorage.setItem('achtung-mobile-push',PUSHSUB);}catch(e){}
+    toast('Bildirim açıldı.'); if(S.tab==='upd') renderUpd();
+  }catch(e){ toast('Bildirim açılamadı.'); }
+}
+
+function stopTimers(){ if(S.timer){ clearInterval(S.timer); S.timer=null; } }
+
+// ---- baslat ----
+if(loadCfg()){ loadPcs(); render('list'); } else { render(); }
+S.listTimer=setInterval(()=>{ if(S.token && S.tab==='list') loadPcs(); }, 20000);
+</script>
+<script>
+// Kurulum QR ile tunel uzerinden (/app) acildiginda: service worker ile kabugu onbellege al;
+// boylece ana ekran simgesi tunel adresi degisse / kapansa bile acilir, sonra canli PC'yi yeniden bulur.
+// Yerel dosyadan (file://) acildiysa sessizce atlanir.
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  try { navigator.serviceWorker.register('sw.js').catch(function(){}); } catch (e) {}
+}
+
+// ---- Uygulamayı yükle (telefona gerçek uygulama olarak kur) ----
+// Android/Chrome: beforeinstallprompt yakalanir -> tek dokunusla native kurulum. iOS: Apple API vermez -> Paylas > Ana Ekrana Ekle.
+var _deferInstall = null;
+function _standalone(){ try { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true; } catch(e){ return false; } }
+function showInstallBar(){
+  var el = document.getElementById('instbar'); if(!el) return;
+  if (_standalone() || location.protocol.indexOf('http') !== 0) { el.classList.add('hide'); return; }  // zaten kuruluysa / dosyadan acildiysa gosterme
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  el.classList.remove('hide');
+  if (_deferInstall) {
+    // Android/Chrome: tek dokunusla native kurulum
+    el.innerHTML = '<span><b>ACHTUNG MOBILE</b> — uygulamayı telefona kur</span><button class="ibtn" id="ibtnx">Uygulamayı yükle</button>';
+    var b=document.getElementById('ibtnx'); if(b) b.onclick=function(){ if(!_deferInstall){ showInstallBar(); return; } _deferInstall.prompt(); _deferInstall.userChoice.then(function(c){ _deferInstall=null; if(c&&c.outcome==='accepted'){ el.classList.add('hide'); } else { showInstallBar(); } }); };
+  } else if (ios) {
+    el.innerHTML = '<span>Uygulamayı kur: <b>Paylaş</b> → <b>Ana Ekrana Ekle</b></span>';
+  } else {
+    // Android/masaustu: beforeinstallprompt henuz gelmedi ya da gelmiyor -> buton yine de dursun, elle yol goster
+    el.innerHTML = '<span><b>ACHTUNG MOBILE</b> — uygulamayı telefona kur</span><button class="ibtn" id="ibtnx">Uygulamayı yükle</button>';
+    var b2=document.getElementById('ibtnx'); if(b2) b2.onclick=function(){
+      if(_deferInstall){ _deferInstall.prompt(); _deferInstall.userChoice.then(function(c){ _deferInstall=null; if(c&&c.outcome==='accepted'){ el.classList.add('hide'); } }); return; }
+      toast('Kurulum: Chrome ⋮ menüsü → "Uygulamayı yükle" (ya da "Ana ekrana ekle").');
+    };
+  }
+}
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); _deferInstall = e; showInstallBar(); });
+window.addEventListener('appinstalled', function(){ _deferInstall=null; var el=document.getElementById('instbar'); if(el) el.classList.add('hide'); try{ toast('Uygulama telefona yüklendi.'); }catch(e){} });
+try { showInstallBar(); } catch(e){}
+</script>
+</body>
+</html>
