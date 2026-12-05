@@ -68,14 +68,14 @@ video{width:calc(100% - 24px);margin:0 12px;border-radius:4px;background:#000}
 
 <script>
 "use strict";
-const S = { master:null, token:null, owner:'', repo:'', pcs:[], tab:'list', group:'yonetici', open:null, timer:null, listTimer:null };
+const S = { master:null, token:null, owner:'', repo:'', direct:null, pcs:[], tab:'list', group:'yonetici', open:null, timer:null, listTimer:null };
 const LS = 'achtung-mobile-cfg';
 // bu telefonun cihaz kimligi (yalnizca burada saklanir; bilgisayarda onay icin kullanilir)
 let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e){}
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V1';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+const MOB_VER='V2';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
 let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
 const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
 const updbarEl = document.getElementById('updbar');
@@ -86,8 +86,10 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;',
 function fmtRate(b){ b=+b||0; if(b>=1048576) return (b/1048576).toFixed(1)+' MB/s'; if(b>=1024) return Math.round(b/1024)+' KB/s'; return b+' B/s'; }
 
 // ---- kalici ayar ----
-function saveCfg(){ try{ localStorage.setItem(LS, JSON.stringify({owner:S.owner,repo:S.repo,token:S.token,master:S.master})); }catch(e){} }
-function loadCfg(){ try{ const c=JSON.parse(localStorage.getItem(LS)||'null'); if(c&&c.token&&c.master){ S.owner=c.owner;S.repo=c.repo;S.token=c.token;S.master=c.master; return true; } }catch(e){} return false; }
+function saveCfg(){ try{ localStorage.setItem(LS, JSON.stringify({owner:S.owner,repo:S.repo,token:S.token,master:S.master,direct:S.direct})); }catch(e){} }
+function loadCfg(){ try{ const c=JSON.parse(localStorage.getItem(LS)||'null'); if(c){ if(c.token&&c.master){ S.owner=c.owner;S.repo=c.repo;S.token=c.token;S.master=c.master; } if(c.direct&&c.direct.adres&&c.direct.key){ S.direct=c.direct; } return !!(S.token||S.direct); } }catch(e){} return false; }
+function isPaired(){ return !!(S.token || S.direct); }
+function directPc(){ return S.direct? {id:'direct', ad:(S.direct.ad||'Bilgisayar'), rol:(S.direct.rol||'yonetici'), adres:S.direct.adres, key:S.direct.key, surum:''} : null; }
 
 // ---- kripto (AES-256-CBC, IV ilk 16 bayt; paneldeki .NET Aes ile ayni) ----
 function b64ToBuf(b){ const s=atob(b); const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i); return a; }
@@ -107,11 +109,41 @@ function parseCode(code){
   try{ const j=JSON.parse(new TextDecoder().decode(b64ToBuf(code.slice(10)))); if(j.o&&j.r&&j.t&&j.m) return j; }catch(e){}
   return null;
 }
+// KISA baglanti kodu: ACHTUNGC1:<adres>|<anahtar> (token tasimaz; dogrudan baglanir)
+function parseConnect(code){
+  code=(code||'').trim();
+  if(!code.startsWith('ACHTUNGC1:')) return null;
+  const body=code.slice(10); const i=body.indexOf('|'); if(i<0) return null;
+  const adres=body.slice(0,i).trim(), key=body.slice(i+1).trim();
+  if(!adres||!key) return null;
+  return {adres,key};
+}
 function applyCode(code){
+  code=(code||'').trim();
+  // 1) KISA kod (hizli): dogrudan baglanti; kalici bilgiler baglantidan sonra /m?pair=1 ile gelir
+  const c=parseConnect(code);
+  if(c){
+    S.direct={id:'direct', ad:'Bilgisayar', rol:'yonetici', adres:c.adres, key:c.key};
+    S._pairTried=false; saveCfg();
+    S.pcs=[directPc()]; S.pcLoaded=true;
+    toast('Bağlanılıyor…'); render('list'); return true;
+  }
+  // 2) UZUN kod (GitHub tabanli): tam kalici eslesme
   const j=parseCode(code);
   if(!j){ toast('Kod anlaşılmadı. Panelden kodu yeniden kopyala.'); return false; }
   S.owner=j.o; S.repo=j.r; S.token=j.t; S.master=j.m; saveCfg();
   toast('Eşleştirildi.'); loadPcs(); render('list'); return true;
+}
+// Baglandiktan sonra kalici GitHub bilgilerini BIR KEZ al (tunel degisse de yeniden bulma icin)
+async function fetchPair(pc){
+  if(S.token || !pc || !pc.adres || !pc.key || S._pairTried) return;
+  S._pairTried=true;
+  try{
+    const url=`https://${pc.adres}.trycloudflare.com/m?k=${encodeURIComponent(pc.key)}&dev=${encodeURIComponent(DEV)}&ad=${encodeURIComponent(DEVNAME)}&pair=1`;
+    const r=await fetch(url,{cache:'no-store'}); if(!r.ok) return;
+    const d=await r.json();
+    if(d&&d.kalici&&d.kalici.t&&d.kalici.m){ S.owner=d.kalici.o; S.repo=d.kalici.r; S.token=d.kalici.t; S.master=d.kalici.m; saveCfg(); }
+  }catch(e){}
 }
 
 // ---- depodan bilgisayarlari oku ----
@@ -163,6 +195,8 @@ async function poll(pc, cmd){
     if(!r.ok) return {_off:true};
     const d=await r.json();
     if(d&&d.mobVer){ S.mobLatest=d.mobVer; updateBanner(); }
+    // canli (dogrulanmis) durum geldiyse ve henuz kalici bilgi yoksa: bir kez al
+    if(d && !d._off && !d.durum && !d.hata && !S.token && S.direct){ fetchPair(S.direct); }
     return d;
   }catch(e){ return {_off:true}; }
 }
@@ -182,7 +216,7 @@ function statusMsg(d){
 function render(tab){
   if(tab) S.tab=tab;
   stopTimers();
-  if(!S.token){ updateBanner(); return renderPair(); }
+  if(!isPaired()){ updateBanner(); return renderPair(); }
   if(S.tab==='list') renderList();
   else if(S.tab==='live') renderLive();
   else if(S.tab==='hw') renderHw();
@@ -192,7 +226,7 @@ function render(tab){
   updateBanner();
 }
 function renderTabs(){
-  if(!S.token){ tabsEl.innerHTML=''; return; }
+  if(!isPaired()){ tabsEl.innerHTML=''; return; }
   const u=updAvail();
   const t=[['list','▣','Bilgisayar'],['live','≋','Canlı'],['hw','◱','Donanım'],['upd','⭳','Güncelleme'],['set','☰','Ayarlar']];
   tabsEl.innerHTML=t.map(([k,ic,lb])=>`<div class="${S.tab===k?'on':''}" onclick="go('${k}')">${(k==='upd'&&(u.mob||u.desk)&&S.tab!=='upd')?'<span class="dotu"></span>':''}<b>${ic}</b>${lb}</div>`).join('');
@@ -205,7 +239,7 @@ function updAvail(){
 }
 function updateBanner(){
   if(!updbarEl) return;
-  if(!S.token){ updbarEl.classList.add('hide'); return; }
+  if(!isPaired()){ updbarEl.classList.add('hide'); return; }
   const u=updAvail();
   if((u.mob||u.desk) && S.tab!=='upd'){ updbarEl.innerHTML='● Yeni güncelleme mevcut <span class="x">Güncelleme ›</span>'; updbarEl.classList.remove('hide'); }
   else updbarEl.classList.add('hide');
@@ -218,8 +252,8 @@ function renderPair(){
   tabsEl.innerHTML='';
   app.innerHTML = head('') +
    `<h3>BİLGİSAYAR EKLE</h3>
-    <div class="note">Bilgisayarındaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> sayfasını aç, <b>Telefonu eşleştir</b> altındaki kodu kopyala ve buraya yapıştır. (QR okutma, bu web sürümünde kameran destekliyorsa çalışır.)</div>
-    <textarea id="code" rows="4" placeholder="ACHTUNGM1:..."></textarea>
+    <div class="note">Bilgisayarındaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> sayfasını aç, <b>Bağlantı QR göster</b>'deki QR'ı aşağıdan okut; ya da kodu kopyalayıp buraya yapıştır.</div>
+    <textarea id="code" rows="4" placeholder="ACHTUNGC1:… (veya ACHTUNGM1:…)"></textarea>
     <button class="btn" onclick="document.getElementById('code')&&applyCode(document.getElementById('code').value)">EŞLEŞTİR</button>
     <button class="btn s" onclick="scanQr()">QR okut (kamera)</button>
     <div id="scan"></div>
@@ -261,7 +295,7 @@ window.go_pair=function(){ S.token=null; render(); };
 window.logout=function(){
   if(!confirm('Çıkış yapılsın mı? Bu telefondaki eşleşme bilgisi silinir; yeniden girmek için bağlantı kodunu tekrar okutman gerekir.')) return;
   try{ if(S.timer){clearInterval(S.timer);S.timer=null;} }catch(e){}
-  S.owner=null; S.repo=null; S.token=null; S.master=null; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
+  S.owner=null; S.repo=null; S.token=null; S.master=null; S.direct=null; S._pairTried=false; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
   try{ localStorage.removeItem(LS); }catch(e){}
   try{ toast('Çıkış yapıldı.'); }catch(e){}
   render();
@@ -425,7 +459,7 @@ async function doMobUpdate(pc){
     toast('Güncelleniyor…');
     const r=await fetch(base+'/app',{cache:'no-store'}); if(!r.ok){ toast('Güncelleme alınamadı.'); return; }
     const txt=await r.text();
-    if('caches' in window){ try{ const c=await caches.open('achtung-mobile-v1'); await c.put('/app', new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}})); }catch(e){} }
+    if('caches' in window){ try{ const c=await caches.open('achtung-mobile-v2'); await c.put('/app', new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}})); }catch(e){} }
     setTimeout(()=>location.reload(), 500);
   }catch(e){ toast('Güncelleme hatası.'); }
 }
@@ -457,7 +491,7 @@ async function enablePush(pc){
 function stopTimers(){ if(S.timer){ clearInterval(S.timer); S.timer=null; } }
 
 // ---- baslat ----
-if(loadCfg()){ loadPcs(); render('list'); } else { render(); }
+if(loadCfg()){ if(S.token){ loadPcs(); } else if(S.direct){ S.pcs=[directPc()]; S.pcLoaded=true; } render('list'); } else { render(); }
 S.listTimer=setInterval(()=>{ if(S.token && S.tab==='list') loadPcs(); }, 20000);
 </script>
 <script>
