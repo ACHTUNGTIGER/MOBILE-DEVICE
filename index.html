@@ -124,14 +124,14 @@ function applyCode(code){
   const c=parseConnect(code);
   if(c){
     S.direct={id:'direct', ad:'Bilgisayar', rol:'yonetici', adres:c.adres, key:c.key};
-    S._pairTried=false; saveCfg();
+    S._pairTried=false; S.addMode=false; saveCfg();
     S.pcs=[directPc()]; S.pcLoaded=true;
     toast('Bağlanılıyor…'); render('list'); return true;
   }
   // 2) UZUN kod (GitHub tabanli): tam kalici eslesme
   const j=parseCode(code);
   if(!j){ toast('Kod anlaşılmadı. Panelden kodu yeniden kopyala.'); return false; }
-  S.owner=j.o; S.repo=j.r; S.token=j.t; S.master=j.m; saveCfg();
+  S.owner=j.o; S.repo=j.r; S.token=j.t; S.master=j.m; S.addMode=false; saveCfg();
   toast('Eşleştirildi.'); loadPcs(); render('list'); return true;
 }
 // Baglandiktan sonra kalici GitHub bilgilerini BIR KEZ al (tunel degisse de yeniden bulma icin)
@@ -216,7 +216,7 @@ function statusMsg(d){
 function render(tab){
   if(tab) S.tab=tab;
   stopTimers();
-  if(!isPaired()){ updateBanner(); return renderPair(); }
+  if(!isPaired() || S.addMode){ updateBanner(); return renderPair(); }
   if(S.tab==='list') renderList();
   else if(S.tab==='live') renderLive();
   else if(S.tab==='hw') renderHw();
@@ -251,7 +251,8 @@ function head(ro){ return `<header><div class="logo">ACHTUNG<i></i></div><span c
 function renderPair(){
   tabsEl.innerHTML='';
   app.innerHTML = head('') +
-   `<h3>BİLGİSAYAR EKLE</h3>
+   `${isPaired()?`<div class="back" onclick="S.addMode=false;render('list')">‹ Geri</div>`:''}
+    <h3>BİLGİSAYAR EKLE</h3>
     <div class="note">Bilgisayarındaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> sayfasını aç, <b>Bağlantı QR göster</b>'deki QR'ı aşağıdan okut; ya da kodu kopyalayıp buraya yapıştır.</div>
     <textarea id="code" rows="4" placeholder="ACHTUNGC1:… (veya ACHTUNGM1:…)"></textarea>
     <button class="btn" onclick="document.getElementById('code')&&applyCode(document.getElementById('code').value)">EŞLEŞTİR</button>
@@ -291,11 +292,11 @@ function renderList(){
   S.pcs.forEach(p=>refreshCard(p));
 }
 window.setGroup=function(g){ S.group=g; renderList(); };
-window.go_pair=function(){ S.token=null; render(); };
+window.go_pair=function(){ S.addMode=true; render(); };
 window.logout=function(){
   if(!confirm('Çıkış yapılsın mı? Bu telefondaki eşleşme bilgisi silinir; yeniden girmek için bağlantı kodunu tekrar okutman gerekir.')) return;
   try{ if(S.timer){clearInterval(S.timer);S.timer=null;} }catch(e){}
-  S.owner=null; S.repo=null; S.token=null; S.master=null; S.direct=null; S._pairTried=false; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
+  S.owner=null; S.repo=null; S.token=null; S.master=null; S.direct=null; S._pairTried=false; S.addMode=false; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
   try{ localStorage.removeItem(LS); }catch(e){}
   try{ toast('Çıkış yapıldı.'); }catch(e){}
   render();
