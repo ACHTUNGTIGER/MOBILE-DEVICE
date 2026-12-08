@@ -90,7 +90,7 @@ let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e)
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V3';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+const MOB_VER='V3.1';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
 let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
 const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
 const updbarEl = document.getElementById('updbar');
@@ -617,10 +617,14 @@ function renderRep(){
     if(S.repSel==='ben'){
       const r=d.raporlar||{}; const h=r.hafta||{}, a=r.ay||{};
       const mx=Math.max(1,...(r.oyunlar||[]).map(g=>g.dk));
-      html+=`<h3>BU HAFTA</h3><div class="card"><div class="row"><span class="mut">Oyun süresi</span><span>${fmtDk(h.dk)} · ${h.adet||0} oturum</span></div><div class="row"><span class="mut">Ortalama FPS</span><span>${h.fps>0?h.fps:'—'}</span></div><div class="row"><span class="mut">En sıcak</span><span class="ice">${h.maxT>0?h.maxT+'°':'—'}</span></div></div>
+      const tc=v=>v>=90?'red':v>=80?'amb':'';
+      const tv=(l,v)=>v>0?`<span class="${tc(v)}">${l} ${v}°</span>`:'';
+      const tRow=(lab,g,c)=>(g>0||c>0)?`<div class="row"><span class="mut">${lab}</span><span>${[tv('E.kartı',g),tv('İşlemci',c)].filter(Boolean).join(' · ')}</span></div>`:'';
+      const tAll=x=>tRow('Ortalama sıcaklık',x.gpuOrt,x.cpuOrt)+(x.gpuMax>0||x.cpuMax>0?tRow('En sıcak',x.gpuMax,x.cpuMax):(x.maxT>0?tRow('En sıcak',x.maxT,0):''));
+      html+=`<h3>BU HAFTA</h3><div class="card"><div class="row"><span class="mut">Oyun süresi</span><span>${fmtDk(h.dk)} · ${h.adet||0} oturum</span></div><div class="row"><span class="mut">Ortalama FPS</span><span>${h.fps>0?h.fps:'—'}</span></div>${tAll(h)}</div>
         <div class="card">${(r.oyunlar||[]).map(g=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${esc(g.ad)}</span><span class="mut">${fmtDk(g.dk)}${g.fps>0?' · '+g.fps+' FPS':''}</span></div><div class="bar"><i style="width:${Math.round(100*g.dk/mx)}%"></i></div></div>`).join('')||'<div class="row"><span class="dim">Bu hafta oyun yok</span></div>'}</div>
-        <h3>BU AY</h3><div class="card"><div class="row"><span class="mut">Oyun süresi</span><span>${fmtDk(a.dk)} · ${a.adet||0} oturum</span></div><div class="row"><span class="mut">Ortalama FPS</span><span>${a.fps>0?a.fps:'—'}</span></div></div>
-        <h3>SON 10 OYUN</h3><div class="card">${(r.son||[]).map(s=>`<div class="row"><span>${esc(s.oyun)}<br><span class="dim" style="font-size:11px">${esc(s.bas)} · ${fmtDk(s.dk)}</span></span><span class="v">${s.fps>0?s.fps+' FPS':'—'}${s.low>0?'<br><span class="dim" style="font-size:11px">%1 '+s.low+'</span>':''}</span></div>`).join('')||'<div class="row"><span class="dim">—</span></div>'}</div>`;
+        <h3>BU AY</h3><div class="card"><div class="row"><span class="mut">Oyun süresi</span><span>${fmtDk(a.dk)} · ${a.adet||0} oturum</span></div><div class="row"><span class="mut">Ortalama FPS</span><span>${a.fps>0?a.fps:'—'}</span></div>${tAll(a)}</div>
+        <h3>SON 10 OYUN</h3><div class="card">${(r.son||[]).map(s=>`<div class="row"><span>${esc(s.oyun)}<br><span class="dim" style="font-size:11px">${esc(s.bas)} · ${fmtDk(s.dk)}${(s.gpuOrt>0||s.cpuOrt>0)?' · ort. '+(s.gpuOrt>0?s.gpuOrt+'°':'—')+' / '+(s.cpuOrt>0?s.cpuOrt+'°':'—'):''}</span></span><span class="v">${s.fps>0?s.fps+' FPS':'—'}${s.low>0?'<br><span class="dim" style="font-size:11px">%1 '+s.low+'</span>':''}</span></div>`).join('')||'<div class="row"><span class="dim">—</span></div>'}</div>`;
     } else {
       const x=fr.find(q=>q.id===S.repSel); if(!x){ S.repSel='ben'; return draw(d); }
       const turs=[['gunluk','Günlük'],['oyun','Oyun'],['haftalik','Haftalık']];
