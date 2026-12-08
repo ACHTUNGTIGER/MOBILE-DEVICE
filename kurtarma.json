@@ -1,0 +1,14 @@
+{
+    "surum":  1,
+    "aciklama":  "ACHTUNG UPDATE okuma anahtari kurtarma (sifreli, imzali)",
+    "kayitlar":  [
+                     {
+                         "h":  "9be4dc2af6b0e92c5e40862a",
+                         "iv":  "vhcgMm1HV9+3ZyNlEHQMhQ==",
+                         "ct":  "RdJuetWKpEyGR/iEDD1uxxkDcLMpF7DcYSDVlQ14G4CwmSbCOsJh7nH8KnnS8WdCao+AC7gxS9xPmFXcyq8E9N4Sx1qT/L/WdTyDJFpiIeXeYPcHY6RQdLAOexPJfjGGxF4niCaYTZ5hx+2wIy9HWvRk5IdDvUHwNwRcLs9g/3L0ezdGw8LRsopMbw4h6WCfu5+eecLTlaNEgTSk+q0kqGcfyF2+3IyhJXxtqOWpFUX9qJ5rpmGeDTR1NILspjm6Ik54Ytobk5bJgnszc/rJvTa/qnns0U84txNT2JNmctyyB2zpCeqDAFKC5tCCOH+Q2NZH8mgQXPzGJwZW9qtRE6E6cv2Td8Fzhs0TPJQUT6GX1tippNXKoT4pafhq1hO9dUTTkV6Xm52AL3WBasrVLTvcANJqmI5ZGLN2BpCE6Xb0VG/3bfbf1Td/PmrvG0yrM38ePU2THKT03SOTgzSnCuxXwEUWE5haOwyvylgDdM1hfJ8+biYG926qdvFdESOB9bzbuOqInQz6621cY5an40H2pXQXnEFEr8szInKVjX0hCYscq1xEOv230sFWntBmJzLOY0rh7+ce/6TyL4dEh37GZl8lGougjARodrtMnr9i4onu6SLFA/uwyHxcIDXHsGuTjO3mNdzD3DWrpCfNK2phBuqnuSTkhadJyw0XWcd1cTYKE//Omnvlx+zx1jvvLrZ887odq2iAgAsdtIdTbdXBcvxgZOcuvgDxGPemXcQnRDS+nAX8Tr7oqZAvpJ0L0sjwcJcGs9gTi15egIS5Z0LfPnbmrag//fhvpJH9HsBEBnd0LZC1F9lCaabdQJtEeggSne5fRJ4ZlTlOVyMMk37JoWpP9zTc/Mjzk/7g9S2Yb3kAH3A063bqj1sddZKCKZAWFULLuFPJ5+UiYFJrbuIrqIxQddsNo/cCFyD2980=",
+                         "mac":  "c7GWE5KVZMMSr46xRrVUa+1pr4udQO56UW0I0b7T89g=",
+                         "imza":  "yycj4HT+UKfN8HEao/Cfp7cRUESCs2PuoyYAzeShTCOquSitbtDH4FleCtXN6Fu5cFQ2NOl7WuNF9uWtXg2wSfXtGbHRemq13+4WTN1V9baV2BCvJyCDb+wXLrad+XUq8PW0fYWz/33e9IETObDLyZkgKnPk+EuOARgYw+fnh9h5Szqs4L2wEh5E3g+oB8dX1nMTKTyxirnY2yqfXvqnmxXrFn7k5WhAHzboXiwRAOHm1SoNRkmZ7flX7RMWHMVSQYyaALfsIJafilQVQlojGlsUD8T48R5gMAO+1QLeoDN9dvvJxI5POmyLhtvpqf6GMg+KO0u0WGO5T7E/chyM4A==",
+                         "tarih":  "2026-12-08T21:25:33"
+                     }
+                 ]
+}
