@@ -21,7 +21,7 @@ header{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-
 h3{font-size:12px;font-weight:bold;color:var(--red);margin:14px 16px 6px;letter-spacing:.3px}
 .card{background:var(--pan);margin:0 12px 10px;padding:12px 14px;border-left:3px solid var(--red);border-radius:2px}
 .card.g{border-left-color:var(--grn)}.card.a{border-left-color:var(--amb)}.card.d{border-left-color:#333;opacity:.7}
-.card.btn{cursor:pointer}
+.card.btn,.card.tap{cursor:pointer}
 .row{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:6px 0;border-bottom:1px solid #1f1f24;gap:10px}
 .row:last-child{border-bottom:0}.row .v{text-align:right}
 .mut{color:var(--mut)}.dim{color:var(--dim)}.grn{color:var(--grn)}.red{color:var(--red)}.amb{color:var(--amb)}.ice{color:var(--ice)}
@@ -49,6 +49,7 @@ input,textarea{width:calc(100% - 24px);margin:0 12px 10px;background:var(--row);
 video{width:calc(100% - 24px);margin:0 12px;border-radius:4px;background:#000}
 #updbar{background:var(--red);color:#fff;font-size:13px;font-weight:bold;padding:9px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
 #updbar .x{opacity:.85;font-weight:normal}
+#updbar.hide,#instbar.hide{display:none}
 .tabs div .dotu{position:absolute;top:6px;right:22px;width:9px;height:9px;background:var(--red);border-radius:50%;border:1.5px solid #000}
 .seclabel{font-size:11px;font-weight:bold;color:var(--mut);letter-spacing:.3px;margin:12px 16px 6px}
 .card.a{border-left-color:var(--amb)}.card.ok{border-left-color:var(--grn)}
@@ -56,10 +57,24 @@ video{width:calc(100% - 24px);margin:0 12px;border-radius:4px;background:#000}
 .pill{font-size:11px;padding:2px 8px;border-radius:10px;background:#231b0a;color:var(--amb)}
 #instbar{background:#101216;border-bottom:1px solid #23262e;padding:10px 14px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--txt)}
 #instbar b{color:var(--red)}
+#nb{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);background:#1a0004;border:1px solid var(--red);border-radius:10px;padding:11px 14px;z-index:20;transform:translateY(-140%);transition:transform .35s;box-shadow:0 8px 24px #000a}
+#nb.show{transform:none}#nb b{display:block;font-size:14px}#nb span{font-size:12.5px;color:#ccc}
+.fhead{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 14px) 14px 12px;background:var(--pan);border-bottom:2px solid var(--red)}
+.ftool{display:flex;align-items:center;gap:6px;padding:8px 10px 8px 14px;border-bottom:1px solid #1f1f24}
+.fic{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:19px;border-radius:4px;color:#cfcfd4}.fic.plus{background:#30000a;color:#ff6b6b;border:1px solid var(--red)}
+.fsec{font-size:12px;color:var(--mut);padding:12px 14px 4px}
+.fr{display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer}.fr.onr{background:#111114}
+.fav{width:38px;height:38px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;flex-shrink:0}
+.fnm{font-size:14px;font-weight:bold;line-height:1.25}.fst{font-size:12px;line-height:1.3}
+.ab{font-size:11px;color:#cfcfd4;border:1px solid var(--reddk);padding:5px 9px;white-space:nowrap}.ab.ok{color:var(--grn);border-color:#2e5a3a}.ab.no{color:#ff6b6b;border-color:#5a2730}
+.shbg{position:fixed;inset:0;background:#000a;z-index:15}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:16;background:#111114;border-top:2px solid var(--red);border-radius:16px 16px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 20px);max-height:85vh;overflow:auto}
+.mi{padding:14px 4px;border-bottom:1px solid #1f1f24;font-size:15px}.mi:last-child{border-bottom:0}
 #instbar .ibtn{margin-left:auto;background:var(--red);color:#fff;border:none;border-radius:4px;padding:8px 14px;font-size:13px;font-weight:bold;white-space:nowrap}
 </style>
 </head>
 <body>
+<div id="nb"></div>
 <div id="instbar" class="hide"></div>
 <div id="updbar" class="hide" onclick="go('upd')"></div>
 <div id="app"></div>
@@ -68,14 +83,14 @@ video{width:calc(100% - 24px);margin:0 12px;border-radius:4px;background:#000}
 
 <script>
 "use strict";
-const S = { master:null, token:null, owner:'', repo:'', direct:null, pcs:[], tab:'list', group:'yonetici', open:null, timer:null, listTimer:null };
+const S = { master:null, token:null, owner:'', repo:'', direct:null, pcs:[], tab:'list', group:'yonetici', open:null, timer:null, listTimer:null, bgTimer:null };
 const LS = 'achtung-mobile-cfg';
 // bu telefonun cihaz kimligi (yalnizca burada saklanir; bilgisayarda onay icin kullanilir)
 let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e){}
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V2';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+const MOB_VER='V3';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
 let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
 const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
 const updbarEl = document.getElementById('updbar');
@@ -150,8 +165,32 @@ async function fetchPair(pc){
 async function gh(path){
   const r=await fetch(`https://api.github.com/repos/${S.owner}/${S.repo}/contents/${path}`,
     {headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github+json','User-Agent':'ACHTUNG-Mobile'}});
+  if(r.status===401 && await tryRecover()) return gh(path);
   if(!r.ok) throw new Error('gh '+r.status);
   return r.json();
+}
+// V8.3: yayinci okuma anahtarini yenilerse yenisi, eski anahtarla sifreli kurtarma.json'dan (bu sayfanin yaninda) alinir
+async function recKeys(tok){ const enc=new TextEncoder(); const h=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s)));
+  const E=await h('ACHTUNG-KURTARMA-ENC|'+tok), M=await h('ACHTUNG-KURTARMA-MAC|'+tok), I=await h('ACHTUNG-KURTARMA-ID|'+tok);
+  return {E,M,H:Array.from(I.slice(0,12)).map(b=>b.toString(16).padStart(2,'0')).join('')}; }
+async function tryRecover(){
+  if(S.recTried||!crypto.subtle) return false; S.recTried=true;
+  try{
+    const r=await fetch('kurtarma.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return false;
+    const doc=await r.json(); let tok=S.token, o=S.owner, rp=S.repo, ch=false;
+    for(let i=0;i<8;i++){
+      const k=await recKeys(tok); const it=(doc.kayitlar||[]).find(x=>x&&x.h===k.H); if(!it) break;
+      const iv=b64ToBuf(it.iv), ct=b64ToBuf(it.ct), mac=b64ToBuf(it.mac);
+      const mk=await crypto.subtle.importKey('raw',k.M,{name:'HMAC',hash:'SHA-256'},false,['verify']);
+      const data=new Uint8Array(iv.length+ct.length); data.set(iv); data.set(ct,iv.length);
+      if(!(await crypto.subtle.verify('HMAC',mk,mac,data))) break;
+      const ak=await crypto.subtle.importKey('raw',k.E,{name:'AES-CBC'},false,['decrypt']);
+      const j=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv},ak,ct)));
+      if(!j.t||!j.o||!j.r) break; tok=j.t; o=j.o; rp=j.r; ch=true;
+    }
+    if(!ch||tok===S.token) return false;
+    S.token=tok; S.owner=o; S.repo=rp; saveCfg(); return true;
+  }catch(e){ return false; }
 }
 // base64 (GitHub contents) -> UTF-8 metin
 function b64json(content){
@@ -183,26 +222,39 @@ async function loadPcs(){
   if(S.tab==='list') render('list');
 }
 
-// ---- bir bilgisayardan canli durum ----
-async function poll(pc, cmd){
+// ================= V3: ortak =================
+let PREF={bp:31,vib:1,ses:1,qOn:0,sh:23,eh:8}; try{ Object.assign(PREF, JSON.parse(localStorage.getItem('achtung-mobile-pref')||'{}')); }catch(e){}
+function savePref(){ try{ localStorage.setItem('achtung-mobile-pref', JSON.stringify(PREF)); }catch(e){} S.pushSent={}; saveSwCfg(); }
+S.pushSent={}; S.adm=null; S.admD=null; S.admAt=0; S.evSeen=null; S.repSel='ben'; S.repTur='gunluk'; S.repTxt=null;
+function admPc(){ return (S.pcs||[]).find(p=>p.rol==='yonetici'&&p.key) || (S.pcs||[])[0] || null; }
+function shortName(n){ return String(n||'').split('#')[0]; }
+function fmtDk(dk){ dk=+dk||0; return dk>=60? Math.floor(dk/60)+' sa '+(dk%60)+' dk' : dk+' dk'; }
+function fmtSn(sn){ sn=+sn||0; const h=Math.floor(sn/3600), m=Math.floor((sn%3600)/60); return h? h+' sa '+m+' dk' : m+' dk'; }
+function offBox(){ return '<div class="note">Bilgisayar çevrimdışı ya da ACHTUNG kapalı.</div>'; }
+function smBox(d){ const sm=statusMsg(d); return sm? `<div class="card a"><div class="row"><b class="${sm.c}">${esc(sm.t)}</b></div><div class="note" style="padding:6px 0 0">${esc(sm.s)}</div></div>` : ''; }
+
+// ---- bilgisayardan durum ----
+async function poll(pc, cmd, extra){
   if(!pc||!pc.adres||!pc.key) return null;
   try{
     let url=`https://${pc.adres}.trycloudflare.com/m?k=${encodeURIComponent(pc.key)}&dev=${encodeURIComponent(DEV)}&ad=${encodeURIComponent(DEVNAME)}&mv=${encodeURIComponent(MOB_VER)}`;
-    if(PUSHSUB) url+=`&push=${encodeURIComponent(PUSHSUB)}`;
+    // bildirim aboneligi + tercihler yalnizca bir kez (ve tercih degisince) gider; boylece hizli yanitlayici kullanilir
+    const sendPush = PUSHSUB && !S.pushSent[pc.id] && !cmd;
+    if(sendPush) url+=`&push=${encodeURIComponent(PUSHSUB)}&bp=${PREF.bp}&sh=${PREF.qOn?PREF.sh:0}&eh=${PREF.qOn?PREF.eh:0}`;
     if(S.kod) url+=`&kod=${encodeURIComponent(S.kod)}`;
     if(cmd) url+=`&cmd=${encodeURIComponent(cmd)}`;
+    if(extra) for(const k in extra) url+=`&${k}=${encodeURIComponent(extra[k])}`;
     const r=await fetch(url,{cache:'no-store'});
     if(!r.ok) return {_off:true};
     const d=await r.json();
+    if(sendPush && d && !d.durum && !d.hata) S.pushSent[pc.id]=1;
     if(d&&d.mobVer){ S.mobLatest=d.mobVer; updateBanner(); }
-    // canli (dogrulanmis) durum geldiyse ve henuz kalici bilgi yoksa: bir kez al
     if(d && !d._off && !d.durum && !d.hata && !S.token && S.direct){ fetchPair(S.direct); }
+    if(!cmd && d && !d.durum && !d.hata && pc===admPc()){ S.admD=d; S.admAt=Date.now(); onAdmStatus(d); }
     return d;
   }catch(e){ return {_off:true}; }
 }
-// pc tabanli adres (ayni oturumdaki canli PC)
 function pcBase(pc){ return pc&&pc.adres? `https://${pc.adres}.trycloudflare.com` : ''; }
-// durum yanitlarini insan diline cevir (onay bekliyor / dolu / reddedildi)
 function statusMsg(d){
   if(!d) return null;
   if(d.durum==='onay-bekliyor') return {t:'Bilgisayarda onay bekleniyor…', s:'Bu bilgisayarda "yeni cihaz" uyarısı çıktı; oradan İzin ver de.', c:'amb'};
@@ -211,32 +263,63 @@ function statusMsg(d){
   if(d.hata==='anahtar') return {t:'Kod geçersiz', s:'Eşleştirmeyi panelden yenile.', c:'amb'};
   return null;
 }
+// ---- uygulama acikken: ustten kisa bildirim + titresim + WATCHER sesli bildirim ----
+function onAdmStatus(d){
+  saveSwCfg();
+  const evs=(d.olaylar||[]).map(x=>{ try{ return typeof x==='string'?JSON.parse(x):x; }catch(e){ return null; } }).filter(Boolean);
+  const last = evs.length? evs[evs.length-1].ts+'|'+evs[evs.length-1].tag : '';
+  if(S.evSeen===null){ S.evSeen=last; return; }      // ilk acilista eski olaylar gosterilmez
+  if(last===S.evSeen) return;
+  let i=evs.findIndex(e=>(e.ts+'|'+e.tag)===S.evSeen); const fresh = i>=0? evs.slice(i+1) : evs.slice(-1);
+  S.evSeen=last;
+  fresh.forEach((e,k)=>setTimeout(()=>showTop(e), k*3200));
+}
+function showTop(e){
+  const el=document.getElementById('nb'); if(!el) return;
+  el.innerHTML=`<b>${esc(e.b)}</b><span>${esc(e.m||'')}</span>`; el.onclick=()=>{ el.classList.remove('show'); goHedef(e.h); };
+  el.classList.add('show'); clearTimeout(showTop._t); showTop._t=setTimeout(()=>el.classList.remove('show'),5000);
+  if(PREF.vib && navigator.vibrate) try{ navigator.vibrate([90,60,90]); }catch(x){}
+  if(PREF.ses && e.s) speak(e.s);
+}
+// "BLowler#2424|War Thunder|oyununa giriş yaptı." -> Türkçe ad + İngilizce oyun adı + Türkçe devam
+function speak(s){
+  try{
+    if(!('speechSynthesis' in window)) return;
+    const p=String(s).split('|'); const vs=speechSynthesis.getVoices();
+    const vTr=vs.find(v=>/^tr/i.test(v.lang)), vEn=vs.find(v=>/^en/i.test(v.lang));
+    const say=(t,lang,v)=>{ if(!t) return; const u=new SpeechSynthesisUtterance(t); u.lang=lang; if(v) u.voice=v; u.rate=1.02; speechSynthesis.speak(u); };
+    say('ACHTUNG: '+shortName(p[0]),'tr-TR',vTr);
+    if(p.length>=3){ say(p[1],'en-US',vEn); say(p.slice(2).join(' '),'tr-TR',vTr); } else if(p[1]) say(p[1],'tr-TR',vTr);
+  }catch(e){}
+}
+function goHedef(h){
+  if(h==='ark') return go('ark'); if(h==='rapor') return go('rep'); if(h==='upd') return go('upd');
+  if(h==='live'){ S.open=admPc(); return go('live'); } return go('list');
+}
+// service worker: bildirim gelince olay metnini bu adresten ceker (yalnizca yonetici bilgisayari; anahtar telefonda kalir)
+function saveSwCfg(){
+  try{
+    const p=admPc(); if(!p||!p.adres||!('caches' in window)) return;
+    caches.open('achtung-cfg').then(c=>c.put(new URL('cfg.json',location.href).href, new Response(JSON.stringify({base:pcBase(p),k:p.key,dev:DEV,vib:PREF.vib?1:0}),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});
+  }catch(e){}
+}
 
 // ================= EKRANLAR =================
 function render(tab){
   if(tab) S.tab=tab;
   stopTimers();
   if(!isPaired() || S.addMode){ updateBanner(); return renderPair(); }
-  if(S.tab==='list') renderList();
-  else if(S.tab==='live') renderLive();
-  else if(S.tab==='hw') renderHw();
-  else if(S.tab==='upd') renderUpd();
-  else if(S.tab==='set') renderSet();
-  renderTabs();
-  updateBanner();
+  const f={list:renderList, live:renderLive, hw:renderHw, ark:renderArk, rep:renderRep, set:renderSet, upd:renderUpd}[S.tab]||renderList;
+  f(); renderTabs(); updateBanner();
 }
 function renderTabs(){
   if(!isPaired()){ tabsEl.innerHTML=''; return; }
   const u=updAvail();
-  const t=[['list','▣','Bilgisayar'],['live','≋','Canlı'],['hw','◱','Donanım'],['upd','⭳','Güncelleme'],['set','☰','Ayarlar']];
-  tabsEl.innerHTML=t.map(([k,ic,lb])=>`<div class="${S.tab===k?'on':''}" onclick="go('${k}')">${(k==='upd'&&(u.mob||u.desk)&&S.tab!=='upd')?'<span class="dotu"></span>':''}<b>${ic}</b>${lb}</div>`).join('');
+  const cur = S.tab==='hw'?'live' : S.tab==='upd'?'set' : S.tab;
+  const t=[['list','▣','Bilgisayar'],['live','≋','Canlı'],['ark','☺','Arkadaşlar'],['rep','▤','Raporlar'],['set','☰','Ayarlar']];
+  tabsEl.innerHTML=t.map(([k,ic,lb])=>`<div class="${cur===k?'on':''}" style="position:relative" onclick="go('${k}')">${(k==='set'&&(u.mob||u.desk)&&cur!=='set')?'<span class="dotu"></span>':''}<b>${ic}</b>${lb}</div>`).join('');
 }
-// hangi guncellemeler var? mob: mobil uygulama, desk: en az bir bilgisayarda kurulmamis masaustu guncellemesi
-function updAvail(){
-  const mob = !!(S.mobLatest && S.mobLatest!==MOB_VER);
-  const desk = (S.pcs||[]).some(p=>p.guncelVar);
-  return {mob, desk};
-}
+function updAvail(){ return {mob: !!(S.mobLatest && S.mobLatest!==MOB_VER), desk: (S.pcs||[]).some(p=>p.guncelVar)}; }
 function updateBanner(){
   if(!updbarEl) return;
   if(!isPaired()){ updbarEl.classList.add('hide'); return; }
@@ -244,8 +327,7 @@ function updateBanner(){
   if((u.mob||u.desk) && S.tab!=='upd'){ updbarEl.innerHTML='● Yeni güncelleme mevcut <span class="x">Güncelleme ›</span>'; updbarEl.classList.remove('hide'); }
   else updbarEl.classList.add('hide');
 }
-window.go=function(k){ if(k!=='live'&&k!=='hw') S.open=null; render(k); };
-
+window.go=function(k){ if(k==='list') S.open=null; render(k); };
 function head(ro){ return `<header><div class="logo">ACHTUNG<i></i></div><span class="v1">${esc(MOB_VER)}</span>${ro?`<span class="ro">${ro}</span>`:''}</header>`; }
 
 function renderPair(){
@@ -283,7 +365,7 @@ function renderList(){
   const g=S.group;
   app.innerHTML = head('● YALNIZCA İZLEME') +
    `<div class="seg"><div class="${g==='yonetici'?'on':''}" onclick="setGroup('yonetici')">YÖNETİCİ PANELİ · ${groups.yonetici.length}</div><div class="${g==='kullanici'?'on':''}" onclick="setGroup('kullanici')">KULLANICI PANELİ · ${groups.kullanici.length}</div></div>`
-   + (groups[g].length? groups[g].map(pcCard).join('') : `<div class="note">Bu grupta bilgisayar yok.${g==='kullanici'?' Arkadaşını panelden "Önizleme daveti" ile çağır.':''}</div>`)
+   + (groups[g].length? groups[g].map(pcCard).join('') : `<div class="note">Bu grupta bilgisayar yok.${g==='kullanici'?' Arkadaşlar sekmesinden TAKİP ET; arkadaşın onaylayınca burada görünür.':''}</div>`)
    + ((!S.pcs.length && g==='yonetici')? `<div class="note amb">Bilgisayar görünmüyor. Bilgisayardaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> açık ve durum satırı <b>"● Açık"</b> olmalı (adres yayınlanınca telefon bulur). ${S.lastErr?('<br>Ayrıntı: '+esc(S.lastErr)):''}<br><span class="dim">Yenilemek için bu sekmeye tekrar dokun.</span></div>`:'')
    + `<button class="btn s" onclick="loadPcs()">Yenile</button>
       <button class="btn s" onclick="go_pair()">+ Bilgisayar ekle</button>
@@ -302,7 +384,7 @@ window.logout=function(){
   render();
 };
 function pcCard(p){
-  return `<div class="card btn ${p.key?'':'d'}" id="c_${p.id}" onclick="openPc('${p.id}')">
+  return `<div class="card tap ${p.key?'':'d'}" id="c_${p.id}" onclick="openPc('${p.id}')">
     <div class="row"><span class="name">${esc(p.ad)}</span><span id="s_${p.id}" class="mut">…</span></div>
     <div class="row"><span class="mut">${p.rol==='yonetici'?'Yönetici':'Kullanıcı'} · ${esc(p.surum)}</span><span id="pill_${p.id}"></span></div>
     ${p.guncelVar?`<div class="row"><span class="amb">⚠ kurmadığı güncelleme var (${esc(p.newest)})</span><span></span></div>`:''}
@@ -322,45 +404,70 @@ async function refreshCard(p){
 }
 window.openPc=function(id){ S.open=S.pcs.find(p=>p.id===id)||null; render('live'); };
 
+// ---- CANLI: oyun karti, son 1 saat, WATCHER, paneldeki ayarlar, akis ----
+function chartSvg(h){
+  const pts=(h||[]).filter(x=>x); if(pts.length<2) return '<div class="note dim" style="padding:6px 0">Grafik için veri toplanıyor (30 sn\'de bir).</div>';
+  const W=320,H=90, n=pts.length; let lo=999,hi=0; pts.forEach(x=>{ [x.g,x.c].forEach(v=>{ if(v>0){ lo=Math.min(lo,v); hi=Math.max(hi,v); } }); });
+  if(hi<=0) return ''; lo=Math.max(0,Math.floor((lo-5)/5)*5); hi=Math.ceil((hi+5)/5)*5;
+  const xy=(i,v)=>`${(i*(W/(n-1))).toFixed(1)},${(H-((v-lo)/(hi-lo))*H).toFixed(1)}`;
+  const line=(k,col)=>{ const s=pts.map((x,i)=>x[k]>0?xy(i,x[k]):null).filter(Boolean).join(' '); return s?`<polyline points="${s}" fill="none" stroke="${col}" stroke-width="2"/>`:''; };
+  return `<svg viewBox="0 0 ${W} ${H+14}" width="100%" style="display:block"><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#26262c"/>${line('g','#ff3b47')}${line('c','#58b4ff')}
+    <text x="0" y="${H+12}" fill="#5a5a60" font-size="10">${esc(pts[0].t)}</text><text x="${W}" y="${H+12}" fill="#5a5a60" font-size="10" text-anchor="end">${esc(pts[n-1].t)}</text>
+    <text x="${W}" y="10" fill="#5a5a60" font-size="10" text-anchor="end">${hi}°</text><text x="${W}" y="${H-2}" fill="#5a5a60" font-size="10" text-anchor="end">${lo}°</text></svg>
+    <div class="note" style="padding:2px 0 0"><span class="red">━</span> Ekran kartı °C &nbsp; <span class="ice">━</span> İşlemci °C · son ${Math.round(n/2)} dk</div>`;
+}
+function pcChips(){
+  if((S.pcs||[]).length<2) return '';
+  return `<div class="seg" style="overflow-x:auto">${S.pcs.map(p=>`<div class="${S.open&&S.open.id===p.id?'on':''}" onclick="S.open=S.pcs.find(x=>x.id==='${esc(p.id)}');render('live')">${esc(p.ad)}</div>`).join('')}</div>`;
+}
 function renderLive(){
-  const p=S.open; if(!p){ return render('list'); }
-  app.innerHTML = head('● İZLEME') +
-   `<header style="padding-top:4px"><div><div class="back" onclick="go('list')">‹ Bilgisayarlar</div><div class="name" id="ln">${esc(p.ad)} <span class="grn" style="font-size:12px" id="lst">●</span></div></div></header>
-    <div id="live"></div>`;
+  const p=S.open||admPc(); if(!p){ return render('list'); } S.open=p;
+  app.innerHTML = head('● CANLI') + pcChips() +
+   `<header style="padding-top:4px"><div><div class="name">${esc(p.ad)} <span class="grn" style="font-size:12px" id="lst">●</span></div><div class="mut" style="font-size:12px">${p.rol==='yonetici'?'Yönetici paneli':'Kullanıcı paneli'}</div></div></header><div id="live"><div class="note">Yükleniyor…</div></div>`;
   const tick=async()=>{
     const d=await poll(p); const box=document.getElementById('live'); if(!box) return;
-    if(!d||d._off){ const e=document.getElementById('lst'); if(e)e.outerHTML='<span class="dim" style="font-size:12px">çevrimdışı</span>'; box.innerHTML='<div class="note">Bilgisayar çevrimdışı ya da ACHTUNG kapalı.</div>'; return; }
+    if(!d||d._off){ const e=document.getElementById('lst'); if(e){e.className='dim';e.textContent='çevrimdışı';} box.innerHTML=offBox(); return; }
     if((d.durum==='onay-bekliyor'&&d.kodIste)||d.durum==='kod-yanlis'){
-      if(S.timer){ clearInterval(S.timer); S.timer=null; }   // yazarken poll alani silmesin
+      if(S.timer){ clearInterval(S.timer); S.timer=null; }
       if(!document.getElementById('kodin') || S._kodErr!==d.durum){
         S._kodErr=d.durum;
         const err = d.durum==='kod-yanlis' ? `<div class="note" style="padding:0 0 6px;color:#ff6b6b">Kod yanlış ya da süresi geçti. Bilgisayardaki güncel kodu gir.</div>` : '';
         box.innerHTML = `<div class="card a"><div class="row"><b class="amb">6 haneli eşleştirme kodu</b></div>
-          <div class="note" style="padding:6px 0">Bu bilgisayarın ACHTUNG MOBILE ekranındaki 6 haneli kodu gir (30 sn'de bir yenilenir). Acele etme; yazarken silinmez.</div>
-          ${err}
+          <div class="note" style="padding:6px 0">Bu bilgisayarın ACHTUNG MOBILE ekranındaki 6 haneli kodu gir (30 sn'de bir yenilenir).</div>${err}
           <input id="kodin" inputmode="numeric" maxlength="6" placeholder="— — — — — —" style="width:100%;box-sizing:border-box;font-size:22px;letter-spacing:6px;text-align:center;padding:10px;border-radius:10px;border:1px solid #333;background:#111;color:#fff">
           <button class="btn" style="margin-top:8px;width:100%" onclick="submitKod()">Eşleştir</button></div>`;
         const ki=document.getElementById('kodin'); if(ki){ ki.value=''; ki.focus(); }
       }
       return;
     }
-    { const sm=statusMsg(d); if(sm){ box.innerHTML=`<div class="card a"><div class="row"><b class="${sm.c}">${esc(sm.t)}</b></div><div class="note" style="padding:6px 0 0">${esc(sm.s)}</div></div>`; return; } }
+    { const sb=smBox(d); if(sb){ box.innerHTML=sb; return; } }
     S.kod=''; S._kodErr=null; if(!S.timer) S.timer=setInterval(tick,2000);
-    const o=d.olcum||{};
-    const upd = d.guncelVar? `<div class="card a"><div class="row"><b class="amb">⚠ Kurmadığı güncelleme var</b><span class="amb">${esc(d.guncelSurum||p.newest)}</span></div><div class="row"><span class="mut">Bu bilgisayar</span><span>${esc(d.surum)}</span></div><div class="row"><span class="dim" style="font-size:12px">Uzaktan kuramazsın; yalnızca görürsün</span><span></span></div></div>`:'';
-    box.innerHTML = upd +
+    const o=d.olcum||{}, k=d.oyunKart;
+    const game = k&&k.ad ? `<div class="card" style="border-left-color:var(--red)">
+        <div class="row"><span class="name">${esc(k.ad)}</span><span class="pill on">OYUNDA${k.sn?' · '+fmtSn(k.sn):''}</span></div>
+        <div class="gauges" style="margin:8px 0 0">
+          <div class="gg" style="background:#0d0d10"><span>FPS</span><b>${k.fps>0?k.fps:'—'}</b></div>
+          <div class="gg" style="background:#0d0d10"><span>%1 düşük</span><b>${k.low>0?k.low:'—'}</b></div>
+          <div class="gg" style="background:#0d0d10"><span>Ping</span><b>${k.ping>0?k.ping+'<small style="font-size:11px"> ms</small>':'—'}</b></div></div>
+        <div class="row" style="margin-top:6px"><span class="mut">Ekran kartı · İşlemci</span><span class="ice">${o.gpuTemp?o.gpuTemp+'°':'—'} · ${o.cpuTemp?o.cpuTemp+'°':'—'}</span></div>
+        ${k.fps>0?'':'<div class="note dim" style="padding:4px 0 0">FPS / ping oyun içi panel açıkken gelir.</div>'}</div>`
+      : `<div class="card d"><div class="row"><span class="mut">Şu an oyunda değil</span><span class="pill">boşta</span></div></div>`;
+    const wat = d.watcher? `<div class="card g"><div class="row"><span class="mut">WATCHER</span><span class="v grn" style="font-size:13px">${esc(d.watcher)}</span></div></div>` : '';
+    const ay=(d.ayarlar||[]).map(a=>`<div class="row"><span>${a.on?'<span class="dot" style="background:var(--red)"></span>':'<span class="dot" style="background:#555"></span>'}${esc(a.k)}</span><span class="v ${a.on?'grn':'dim'}">${esc(a.v)}</span></div>`).join('');
+    box.innerHTML = game + wat +
      `<div class="gauges">
         <div class="gg"><span>İşlemci</span><b>%${o.cpu??'—'}</b><span class="ice">${o.cpuTemp?o.cpuTemp+' °C':''}</span><div class="bar"><i style="width:${o.cpu||0}%"></i></div></div>
         <div class="gg"><span>Ekran kartı</span><b>%${o.gpu??'—'}</b><span class="ice">${o.gpuTemp?o.gpuTemp+' °C':''}</span><div class="bar"><i style="width:${o.gpu||0}%"></i></div></div>
         <div class="gg"><span>Bellek</span><b>${o.memUsed??'—'}</b><span>/ ${o.memTotal??'—'} GB</span><div class="bar"><i style="width:${o.memTotal?100*o.memUsed/o.memTotal:0}%;background:#d6a85c"></i></div></div>
       </div>
-      <div class="card">${d.oyun?`<div class="row"><span class="mut">Oyun</span><span>${esc(d.oyun)}</span></div>`:''}
-        <div class="row"><span class="mut">Ağ</span><span class="v">${o.netRx!=null?'↓ '+fmtRate(o.netRx)+'  ↑ '+fmtRate(o.netTx):'—'}</span></div>
-        ${o.diskAct!=null?`<div class="row"><span class="mut">Disk etkin</span><span>%${o.diskAct}</span></div>`:''}</div>
+      <h3>SON 1 SAAT</h3><div class="card">${chartSvg(d.gecmis)}</div>
+      <h3>PANELDE SEÇİLİ AYARLAR</h3><div class="card g">${ay||'<div class="row"><span class="dim">—</span></div>'}</div>
+      ${d.guncelVar?`<div class="card a"><div class="row"><b class="amb">⚠ Kurmadığı güncelleme var</b><span class="amb">${esc(d.guncelSurum||'')}</span></div></div>`:''}
       <h3>PANEL AKIŞI</h3>
       <div class="log">${(d.akis||[]).slice(-40).map(l=>{const m=String(l).match(/^\[?(\d{2}:\d{2}(:\d{2})?)\]?\s*(.*)$/); return m?`<span class="t">${m[1]}</span> ${esc(m[3])}`:esc(l);}).join('<br>')||'<span class="dim">—</span>'}</div>
-      <div class="note">Son 40 satır · yalnızca izleme · dosya adları ve kişisel bilgiler akışa konmaz.</div>`;
-    const lst=document.getElementById('lst'); if(lst) lst.className='grn';
+      <button class="btn s" onclick="render('hw')">Donanım ayrıntıları</button>
+      <div class="note">Yalnızca izleme · dosya adları ve kişisel bilgiler akışa konmaz.</div>`;
+    const lst=document.getElementById('lst'); if(lst){ lst.className='grn'; lst.textContent='●'; }
   };
   window._retick=tick; tick(); S.timer=setInterval(tick,2000);
 }
@@ -370,6 +477,180 @@ window.submitKod=function(){
   if(v.length!==6){ toast('6 haneli kodu gir.'); return; }
   S.kod=v; S._kodErr=null; toast('Kod gönderiliyor…'); if(window._retick) window._retick();
 };
+
+// ---- ARKADASLAR (V3.1: Steam benzeri liste; yonetici bilgisayarindan) ----
+function agoTr(s){ if(!s) return ''; const t=Date.parse(s); if(isNaN(t)) return ''; const m=(Date.now()-t)/60000;
+  if(m<60) return Math.max(1,Math.round(m))+' dk önce'; if(m<1440) return Math.round(m/60)+' saat önce'; const d=m/1440; if(d<14) return Math.round(d)+' gün önce'; if(d<60) return Math.round(d/7)+' hafta önce'; return Math.round(d/30)+' ay önce'; }
+function ini(n){ n=String(n||'').replace(/[^\p{L}\p{N}]/gu,''); return (n.slice(0,2)||'?').toUpperCase(); }
+S.arkQ=''; S.arkSheet=null; S.arkMenu=null;
+function arkRow(x,d){
+  let col='#8c8c94', bg='#1f1f24', st='', sec=2;
+  if(x.iliski==='gelen'){ col='#ffaa00'; bg='#231b0a'; st='seni eklemek istiyor'; sec=0; }
+  else if(x.iliski==='istek'){ st='istek gönderildi, onay bekleniyor'; sec=0; }
+  else if(x.iliski==='red'){ st='isteği reddetti'; }
+  else if(x.online&&x.oyun){ col='#9be29b'; bg='#1c2b1f'; st='Oyunda · '+x.oyun; sec=1; }
+  else if(x.online){ col='#58b4ff'; bg='#0e2233'; st='Çevrimiçi'; sec=1; }
+  else st=x.sonTs?('Son çevrimiçi: '+agoTr(x.sonTs)):'Çevrimdışı';
+  if(x.iliski==='takipIstek') st+=' · takip onayı bekleniyor';
+  const right = x.iliski==='gelen' && d.telDavet ? `<span class="ab ok" onclick="event.stopPropagation();arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'1'})">Kabul</span><span class="ab no" onclick="event.stopPropagation();arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'0'})">Ret</span>`
+    : (x.okunmamis>0) ? `<span style="background:#d1000f;color:#fff;font-size:11px;padding:1px 7px;border-radius:9px">${x.okunmamis}</span>`
+    : x.iliski==='takip' ? '<span class="red" style="font-size:17px">◉</span>'
+    : (x.iliski==='arkadas' && d.telDavet) ? `<span class="ab" onclick="event.stopPropagation();arkCmd('ark-takip',{id:'${esc(x.id)}'})">TAKİP ET</span>` : '';
+  return {sec, html:`<div class="fr ${sec===1?'onr':''}" onclick="arkMenu('${esc(x.key)}')"><div class="fav" style="background:${bg};color:${col};${sec===1?'border-left:3px solid '+col:''}">${esc(ini(x.ad))}</div>
+    <div style="flex:1;min-width:0"><div class="fnm" style="color:${sec===2?'#8c8c94':col}">${esc(x.ad)}</div><div class="fst" style="color:${sec===2?'#5a5a60':col}">${esc(st)}</div></div>${right}</div>`};
+}
+function renderArk(){
+  const p=admPc();
+  app.innerHTML = `<div id="ark"><div class="note" style="padding-top:20px">${p?'Yükleniyor…':'Önce yönetici bilgisayarını eşleştir.'}</div></div><div id="arksheet"></div>`;
+  if(!p) return;
+  const draw=(d)=>{
+    const box=document.getElementById('ark'); if(!box) return;
+    if(d.rol!=='yonetici'){ box.innerHTML='<div class="note" style="padding-top:20px">Arkadaş listesi yönetici bilgisayarında tutulur.</div>'; return; }
+    S.arkD=d; const ki=d.kimlik||{}; const q=S.arkQ.toLowerCase();
+    const L=(d.arkadaslar||[]).filter(x=>!q||String(x.ad).toLowerCase().includes(q)).map(x=>arkRow(x,d));
+    const s0=L.filter(r=>r.sec===0), s1=L.filter(r=>r.sec===1), s2=L.filter(r=>r.sec===2);
+    box.innerHTML = `<div class="fhead"><div class="fav" style="width:44px;height:44px;background:#30000a;color:#ff6b6b">${esc(ini(ki.ad))}</div>
+        <div style="flex:1;min-width:0"><div class="fnm" style="font-size:16px">${esc(ki.ad||'(ad yok)')}<span style="color:#ff6b6b">#${esc(ki.kod||'')}</span></div><div class="fst" style="color:${ki.gizli?'#8c8c94':'#4cc38a'}">${ki.gizli?'Görünmez':'Çevrimiçi'} <span class="dim">· panelden değişir</span></div></div></div>
+      <div class="ftool"><span style="flex:1;font-weight:bold;font-size:13px">ARKADAŞLAR</span>
+        <span class="fic" onclick="S.arkFind=!S.arkFind;if(!S.arkFind)S.arkQ='';renderArk()">⌕</span>
+        <span class="fic plus" onclick="arkAdd()">＋</span></div>
+      ${S.arkFind?`<input id="arkq" value="${esc(S.arkQ)}" placeholder="Arkadaş ara" oninput="S.arkQ=this.value;clearTimeout(S._aq);S._aq=setTimeout(()=>{renderArk();const e=document.getElementById('arkq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250)" style="margin-top:8px">`:''}
+      ${s0.length?`<div class="fsec" style="color:#ffaa00">Bekleyen istekler (${s0.length})</div>${s0.map(r=>r.html).join('')}`:''}
+      <div class="fsec">Çevrimiçi arkadaşlar (${s1.length})</div>${s1.map(r=>r.html).join('')}
+      <div class="fsec">Çevrimdışı (${s2.length})</div>${s2.map(r=>r.html).join('')}
+      ${!(d.arkadaslar||[]).length?'<div class="note" style="margin-top:10px">Henüz arkadaş yok. Sağ üstteki ＋ ile ekle.</div>':''}
+      ${d.telDavet?'':'<div class="note" style="margin-top:12px">Telefondan ekleme, kabul / ret ve takip için bilgisayarda ACHTUNG MOBILE &gt; "Telefondan arkadaş ekleme, kabul / ret ve takip isteği göndermeye izin ver"i aç.</div>'}
+      <div class="note dim" style="margin-top:8px">Satıra dokun: Canlı izle · Raporlar · Takip · Listeden çıkar</div>`;
+    if(S.arkSheet) arkSheetDraw();
+  };
+  if(S.admD && Date.now()-S.admAt<15000) draw(S.admD);
+  const tick=async()=>{ if(S.arkSheet||(document.activeElement&&document.activeElement.id==='arkq')) return; const d=await poll(p); const box=document.getElementById('ark'); if(!box) return;
+    if(!d||d._off){ if(!S.admD) box.innerHTML=offBox(); return; } { const sb=smBox(d); if(sb){ box.innerHTML=sb; return; } } draw(d); };
+  tick(); S.timer=setInterval(tick,6000);
+}
+window.arkCmd=async function(cmd,extra){
+  const d=await poll(admPc(),cmd,extra); if(!d||d._off){ toast('Bilgisayar çevrimdışı.'); return; }
+  toast(d.metin || (d.durum==='izin-yok'?'Bilgisayarda telefondan izin kapalı.':'Gönderilemedi.')); S.arkSheet=null; setTimeout(()=>{ if(S.tab==='ark') renderArk(); },700);
+};
+window.arkAdd=function(){ S.arkSheet={t:'add'}; arkSheetDraw(); };
+window.arkMenu=function(key){ const x=((S.arkD||{}).arkadaslar||[]).find(y=>y.key===key); if(!x) return; S.arkSheet={t:'menu',x}; arkSheetDraw(); };
+window.arkChat=function(key){ const x=((S.arkD||{}).arkadaslar||[]).find(y=>y.key===key); if(!x) return; S.arkSheet={t:'chat',x,msgs:null}; arkSheetDraw(); arkChatLoad(); clearInterval(S.chatTimer); S.chatTimer=setInterval(()=>{ if(!S.arkSheet||S.arkSheet.t!=='chat'){ clearInterval(S.chatTimer); return; } arkChatLoad(); },4000); };
+async function arkChatLoad(){ const sh=S.arkSheet; if(!sh||sh.t!=='chat') return; const d=await poll(admPc(),'ark-sohbet',{id:sh.x.id}); if(!d||d._off||S.arkSheet!==sh) return; const sig=JSON.stringify(d.mesajlar||[]); if(sig===sh.sig) return; sh.sig=sig; sh.msgs=d.mesajlar||[]; sh.izin=!!d.izin; arkChatBody(); }
+function fmtB(b){ b=+b||0; return b>=1073741824?(b/1073741824).toFixed(1)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB'; }
+function arkChatBody(){ const el=document.getElementById('chatb'); const sh=S.arkSheet; if(!el||!sh) return;
+  el.innerHTML=(sh.msgs||[]).map(m=>{ const mine=m.yon==='giden'; const t=String(m.ts||'').slice(11,16);
+    const body = m.t==='dosya' ? `<div style="font-size:13px">▣ ${esc(m.ad)}</div><div class="dim" style="font-size:11px">${fmtB(m.boyut)} · ${mine?(m.dd==='indi'?'arkadaşın indirdi':'gönderildi'):(m.dd==='temiz'?'indi · temiz':m.dd==='iniyor'?'iniyor':'bilgisayarda İNDİR')}</div>` : esc(m.metin);
+    return `<div style="display:flex;justify-content:${mine?'flex-end':'flex-start'};margin:4px 0"><div style="max-width:80%;background:${mine?'#30000a':'#1f1f24'};padding:7px 10px;border-radius:3px;font-size:14px;line-height:1.4">${body}<span class="dim" style="font-size:10.5px;margin-left:6px">${t}${mine?(m.durum==='gitti'?' ✓✓':' ⏳'):''}</span></div></div>`; }).join('') || '<div class="note" style="padding:0">Henüz mesaj yok.</div>';
+  el.scrollTop=el.scrollHeight;
+  const f=document.getElementById('chatf'); if(f) f.style.display=sh.izin?'flex':'none'; const n=document.getElementById('chatn'); if(n) n.style.display=sh.izin?'none':'block'; }
+window.arkSendMsg=async function(){ const i=document.getElementById('chati'); const v=(i&&i.value||'').trim(); if(!v) return; i.value=''; const d=await poll(admPc(),'ark-yaz',{id:S.arkSheet.x.id,metin:v}); if(!d||d._off){ toast('Bilgisayar çevrimdışı.'); return; } if(d.durum==='izin-yok'){ toast('Bilgisayarda telefondan mesaj izni kapalı.'); return; } S.arkSheet.sig=''; arkChatLoad(); };
+window.arkClose=function(){ S.arkSheet=null; clearInterval(S.chatTimer); const e=document.getElementById('arksheet'); if(e) e.innerHTML=''; };
+function arkSheetDraw(){
+  const el=document.getElementById('arksheet'); if(!el||!S.arkSheet) return; const d=S.arkD||{}; const ki=d.kimlik||{}; let h='';
+  if(S.arkSheet.t==='chat'){
+    const x=S.arkSheet.x;
+    el.innerHTML=`<div class="shbg" onclick="arkClose()"></div><div class="sheet" style="height:80vh;display:flex;flex-direction:column"><div style="width:40px;height:4px;background:#333;border-radius:2px;margin:0 auto 10px"></div>
+      <div style="display:flex;align-items:center;margin-bottom:8px"><div style="flex:1"><b style="font-size:16px">${esc(x.ad)}</b><div class="dim" style="font-size:11.5px">uçtan uca şifreli · mesajlar bilgisayarın üzerinden gider</div></div><span onclick="arkClose()" style="font-size:20px;color:#8c8c94">✕</span></div>
+      <div id="chatb" style="flex:1;overflow:auto;border-top:1px solid #1f1f24;padding-top:6px"><div class="note" style="padding:0">Yükleniyor…</div></div>
+      <div id="chatf" style="display:none;gap:8px;padding-top:8px"><input id="chati" placeholder="Mesaj yaz…" style="flex:1;margin:0" onkeydown="if(event.key==='Enter')arkSendMsg()"><button class="btn" style="width:auto;margin:0;padding:10px 14px" onclick="arkSendMsg()">GÖNDER</button></div>
+      <div id="chatn" class="note" style="padding:8px 0 0">Telefondan mesaj göndermek için bilgisayarda ACHTUNG MOBILE sayfasındaki telefon iznini aç. Dosyalar bilgisayarda gönderilir / indirilir.</div></div>`;
+    if(S.arkSheet.msgs) arkChatBody(); return;
+  }
+  if(S.arkSheet.t==='add'){
+    h=`<div style="display:flex;align-items:center;margin-bottom:12px"><span class="red" style="font-size:20px;margin-right:8px">＋</span><b style="font-size:16px;flex:1">Arkadaş ekle</b><span onclick="arkClose()" style="font-size:20px;color:#8c8c94">✕</span></div>
+      <div class="mut" style="font-size:12px;margin-bottom:6px">Kullanıcı adı#kod ya da davet kodu</div>
+      <input id="arkh" placeholder="Iceberg#2731 ya da ACH-XXXX-XXXX" autocapitalize="off" autocomplete="off" style="width:100%;margin:0" oninput="arkVal()">
+      <div id="arkv" style="font-size:12px;margin:6px 0 10px;min-height:16px"></div>
+      ${d.telDavet?'<button class="btn" style="margin:0;width:100%" onclick="arkSend()">İSTEK GÖNDER</button>':'<div class="note" style="padding:0">Bilgisayarda telefondan izin kapalı; bu kimliği arkadaşına verip onun eklemesini isteyebilirsin.</div>'}
+      <div class="mut" style="font-size:11.5px;margin-top:8px">İstek yönetici bilgisayarından gider; arkadaşın kendi ACHTUNG panelinden onaylar.</div>
+      <div style="border-top:1px solid #1f1f24;margin:14px 0 10px"></div>
+      <div class="mut" style="font-size:12px;margin-bottom:6px">Senin kimliğin</div>
+      <div class="row"><span>${esc(ki.ad||'')}<span style="color:#ff6b6b">#${esc(ki.kod||'')}</span></span><span class="dim" style="font-size:12px">${esc(ki.kalanDk||'')} dk sonra değişir</span></div>
+      <div class="row"><span style="font-family:ui-monospace,monospace">${esc(ki.davet||'')}</span><span class="ab" onclick="try{navigator.clipboard.writeText('${esc(ki.davet||'')}');toast('Davet kodu kopyalandı.')}catch(e){}">Kopyala</span></div>`;
+  } else {
+    const x=S.arkSheet.x; const fpc=(S.pcs||[]).find(q=>q.id===x.id); const can=!!d.telDavet; const it=[];
+    if(['arkadas','takip','takipIstek'].includes(x.iliski)) it.push(`<div class="mi" style="font-weight:bold" onclick="arkChat('${esc(x.key)}')">Mesaj gönder${x.okunmamis>0?' <span class=red>('+x.okunmamis+')</span>':''}</div>`);
+    if(x.iliski==='takip'&&fpc) it.push(`<div class="mi" onclick="S.open=S.pcs.find(q=>q.id==='${esc(x.id)}');S.arkSheet=null;render('live')">Canlı izle</div>`);
+    if((x.raporlar||[]).length) it.push(`<div class="mi" onclick="S.repSel='${esc(x.id)}';S.repTxt=null;S.arkSheet=null;render('rep')">Raporlar (${(x.raporlar||[]).length})</div>`);
+    if(can&&x.iliski==='gelen') it.push(`<div class="mi grn" onclick="arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'1'})">Kabul et</div><div class="mi" onclick="arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'0'})">Reddet</div>`);
+    if(can&&x.iliski==='arkadas') it.push(`<div class="mi" onclick="arkCmd('ark-takip',{id:'${esc(x.id)}'})">Takip et</div>`);
+    if(can&&(x.iliski==='takip'||x.iliski==='takipIstek')) it.push(`<div class="mi" onclick="arkCmd('ark-iptal',{id:'${esc(x.id)}'})">Takibi bitir</div>`);
+    if(can) it.push(`<div class="mi red" onclick="if(confirm('${esc(x.ad)} listeden çıkarılsın mı? Takip de biter; raporları bilgisayarda kalır.'))arkCmd('ark-cikar',{key:'${esc(x.key)}'})">Listeden çıkar</div>`);
+    h=`<div style="display:flex;align-items:center;margin-bottom:8px"><b style="font-size:16px;flex:1">${esc(x.ad)}</b><span onclick="arkClose()" style="font-size:20px;color:#8c8c94">✕</span></div>
+      <div class="mut" style="font-size:12px;margin-bottom:8px">${esc(x.iliskiT||'')}${x.pc?' · '+esc(x.pc):''}</div>${it.join('')||'<div class="note" style="padding:0">Bu arkadaş için telefondan yapılacak işlem yok.</div>'}`;
+  }
+  el.innerHTML=`<div class="shbg" onclick="arkClose()"></div><div class="sheet"><div style="width:40px;height:4px;background:#333;border-radius:2px;margin:0 auto 12px"></div>${h}</div>`;
+  const ai=document.getElementById('arkh'); if(ai) ai.focus();
+}
+window.arkVal=function(){ const v=(document.getElementById('arkh').value||'').trim(), e=document.getElementById('arkv'); if(!e) return;
+  if(!v){ e.textContent=''; return; }
+  if(/^ACH-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(v)||/^.{3,20}#\d{4}$/.test(v)){ e.textContent='✓ Biçim uygun'; e.style.color='#4cc38a'; }
+  else if(!v.includes('#')&&!/^ACH-/i.test(v)){ e.textContent='Yalnızca ad yazdın; #kodunu da ekle (örn. Iceberg#2731).'; e.style.color='#ffaa00'; }
+  else { e.textContent='Biçim: ad#1234 ya da ACH-XXXX-XXXX'; e.style.color='#ffaa00'; } };
+window.arkSend=function(){ const v=(document.getElementById('arkh').value||'').trim(); if(!(/^ACH-[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(v)||/^.{3,20}#\d{4}$/.test(v))){ arkVal(); toast('Önce geçerli bir ad#kod ya da davet kodu yaz.'); return; } arkCmd('ark-ekle',{hedef:v}); };
+
+// ---- RAPORLAR: Ben + her arkadas icin sekme (Günlük / Oyun / Haftalık) ----
+function renderRep(){
+  const p=admPc();
+  app.innerHTML = head('● RAPORLAR') + `<div id="rep"><div class="note">${p?'Yükleniyor…':'Önce bir bilgisayar eşleştir.'}</div></div>`;
+  if(!p) return;
+  const draw=(d)=>{
+    const box=document.getElementById('rep'); if(!box) return;
+    const fr=(d.arkadaslar||[]).filter(x=>(x.raporlar||[]).length || x.iliski==='takip');
+    let html=`<div class="seg" style="overflow-x:auto"><div class="${S.repSel==='ben'?'on':''}" onclick="S.repSel='ben';S.repTxt=null;renderRep()">Ben</div>${fr.map(x=>`<div class="${S.repSel===x.id?'on':''}" onclick="S.repSel='${esc(x.id)}';S.repTxt=null;renderRep()">${esc(x.ad)}</div>`).join('')}</div>`;
+    if(S.repSel==='ben'){
+      const r=d.raporlar||{}; const h=r.hafta||{}, a=r.ay||{};
+      const mx=Math.max(1,...(r.oyunlar||[]).map(g=>g.dk));
+      html+=`<h3>BU HAFTA</h3><div class="card"><div class="row"><span class="mut">Oyun süresi</span><span>${fmtDk(h.dk)} · ${h.adet||0} oturum</span></div><div class="row"><span class="mut">Ortalama FPS</span><span>${h.fps>0?h.fps:'—'}</span></div><div class="row"><span class="mut">En sıcak</span><span class="ice">${h.maxT>0?h.maxT+'°':'—'}</span></div></div>
+        <div class="card">${(r.oyunlar||[]).map(g=>`<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${esc(g.ad)}</span><span class="mut">${fmtDk(g.dk)}${g.fps>0?' · '+g.fps+' FPS':''}</span></div><div class="bar"><i style="width:${Math.round(100*g.dk/mx)}%"></i></div></div>`).join('')||'<div class="row"><span class="dim">Bu hafta oyun yok</span></div>'}</div>
+        <h3>BU AY</h3><div class="card"><div class="row"><span class="mut">Oyun süresi</span><span>${fmtDk(a.dk)} · ${a.adet||0} oturum</span></div><div class="row"><span class="mut">Ortalama FPS</span><span>${a.fps>0?a.fps:'—'}</span></div></div>
+        <h3>SON 10 OYUN</h3><div class="card">${(r.son||[]).map(s=>`<div class="row"><span>${esc(s.oyun)}<br><span class="dim" style="font-size:11px">${esc(s.bas)} · ${fmtDk(s.dk)}</span></span><span class="v">${s.fps>0?s.fps+' FPS':'—'}${s.low>0?'<br><span class="dim" style="font-size:11px">%1 '+s.low+'</span>':''}</span></div>`).join('')||'<div class="row"><span class="dim">—</span></div>'}</div>`;
+    } else {
+      const x=fr.find(q=>q.id===S.repSel); if(!x){ S.repSel='ben'; return draw(d); }
+      const turs=[['gunluk','Günlük'],['oyun','Oyun'],['haftalik','Haftalık']];
+      const list=(x.raporlar||[]).filter(f=>f.tur===S.repTur);
+      html+=`<div class="seg">${turs.map(([k,l])=>`<div class="${S.repTur===k?'on':''}" onclick="S.repTur='${k}';S.repTxt=null;renderRep()">${l} · ${(x.raporlar||[]).filter(f=>f.tur===k).length}</div>`).join('')}</div>`;
+      if(S.repTxt){ html+=`<div class="back" style="margin:4px 16px" onclick="S.repTxt=null;renderRep()">‹ ${esc(S.repTxt.dosya)}</div><div class="log" style="color:#ddd;white-space:pre-wrap;max-height:none">${esc(S.repTxt.metin||'(boş)')}</div>`; }
+      else html+= list.map(f=>`<div class="card tap" onclick="repOpen('${esc(x.id)}','${esc(f.tur)}','${esc(f.dosya)}')"><div class="row"><b>${esc(f.dosya.replace(/\.txt$/,''))}</b><span class="mut" style="font-size:12px">${esc(f.t)}</span></div>${f.ozet?`<div class="row"><span class="mut" style="font-size:12px">${esc(f.ozet)}</span><span></span></div>`:''}</div>`).join('') || `<div class="note">Bu türde rapor yok.${x.iliski!=='takip'?' Raporlar takip onaylanınca gelir.':''}</div>`;
+      html+=`<div class="note">Günlük ve oyun raporları 7 gün, haftalık raporlar 1 ay saklanır (yönetici bilgisayarında raporlar\\arkadaslar\\${esc(x.ad)}).</div>`;
+    }
+    box.innerHTML=html;
+  };
+  if(S.admD && Date.now()-S.admAt<15000) draw(S.admD);
+  poll(p).then(d=>{ if(!d||d._off){ const b=document.getElementById('rep'); if(b&&!S.admD) b.innerHTML=offBox(); return; } if(!statusMsg(d)) draw(d); });
+}
+window.repOpen=async function(id,tur,dosya){
+  toast('Rapor açılıyor…'); const d=await poll(admPc(),'ark-rapor',{id,tur,dosya});
+  if(!d||d._off){ toast('Bilgisayar çevrimdışı.'); return; }
+  S.repTxt={dosya, metin:d.metin||''}; renderRep();
+};
+
+// ---- AYARLAR: bildirimler, titresim, sesli bildirim, sessiz saatler, guncelleme ----
+function renderSet(){
+  const b=PREF.bp, ck=(bit)=>(b&bit)?'checked':'';
+  const tg=(id,lbl,sub,chk)=>`<label class="row" style="cursor:pointer"><span>${lbl}${sub?`<br><span class="dim" style="font-size:11.5px">${sub}</span>`:''}</span><input type="checkbox" id="${id}" ${chk} style="width:22px;height:22px;margin:0;flex-shrink:0;accent-color:#d1000f"></label>`;
+  const hrs=(sel)=>Array.from({length:24},(_,i)=>`<option value="${i}" ${i===sel?'selected':''}>${String(i).padStart(2,'0')}:00</option>`).join('');
+  app.innerHTML = head('') + `<h3>BİLDİRİMLER</h3>
+    <div class="card">${PUSHSUB?'<div class="row"><span class="grn">● Bildirimler açık</span><span></span></div>':'<button class="btn" style="margin:4px 0;width:100%" onclick="enablePush(admPc())">BİLDİRİMLERİ AÇ</button>'}
+      ${tg('p1','Yönetici paneli bildirimi','oyuna giriş / çıkış, rapor (kendi bilgisayarın)',ck(1))}
+      ${tg('p2','Kullanıcı paneli bildirimi','takip ettiğin arkadaşların',ck(2))}
+      ${tg('p8','Çevrimiçi / çevrimdışı','arkadaşın ACHTUNG\'u açılınca / kapanınca',ck(8))}
+      ${tg('p4','Isı uyarısı','eşik bilgisayarda ACHTUNG MOBILE sayfasından',ck(4))}
+      ${tg('p16','Güncelleme','yeni ACHTUNG OS sürümü',ck(16))}</div>
+    <h3>UYGULAMA AÇIKKEN</h3><div class="card">
+      ${tg('pv','Titreşim','',PREF.vib?'checked':'')}
+      ${tg('ps','WATCHER sesli bildirim','"ACHTUNG: BLowler War Thunder oyununa giriş yaptı" · oyun adı İngilizce okunur · yalnızca uygulama açıkken',PREF.ses?'checked':'')}
+      <button class="btn s" style="margin:6px 0 0;width:100%" onclick="speak('BLowler|War Thunder|oyununa giriş yaptı.')">Sesi dene</button></div>
+    <h3>SESSİZ SAATLER</h3><div class="card">${tg('pq','Sessiz saatler','bu saatlerde bildirim gelmez (ısı uyarısı hariç)',PREF.qOn?'checked':'')}
+      <div class="row"><span class="mut">Başlangıç</span><select id="qsh" style="background:#111;color:#fff;border:1px solid #333;padding:6px">${hrs(PREF.sh)}</select></div>
+      <div class="row"><span class="mut">Bitiş</span><select id="qeh" style="background:#111;color:#fff;border:1px solid #333;padding:6px">${hrs(PREF.eh)}</select></div></div>
+    <button class="btn s" onclick="render('upd')">Güncelleme ${updAvail().mob||updAvail().desk?'<span class="amb">● yeni</span>':''}</button>
+    <div class="note">Tercihler bilgisayara bir sonraki bağlantıda iletilir. Bildirimler yönetici bilgisayarı açıkken gönderilir; iPhone'da uygulama ana ekrana ekli olmalı.</div>`;
+  const upd=()=>{ let bp=0; [1,2,4,8,16].forEach(k=>{ const e=document.getElementById('p'+k); if(e&&e.checked) bp|=k; }); PREF.bp=bp||32;
+    PREF.vib=document.getElementById('pv').checked?1:0; PREF.ses=document.getElementById('ps').checked?1:0; PREF.qOn=document.getElementById('pq').checked?1:0;
+    PREF.sh=+document.getElementById('qsh').value; PREF.eh=+document.getElementById('qeh').value; savePref(); toast('Kaydedildi.'); if(admPc()) poll(admPc()); };
+  app.querySelectorAll('input[type=checkbox],select').forEach(e=>e.addEventListener('change',upd));
+}
 
 function renderHw(){
   const p=S.open||S.pcs[0]; if(!p){ return render('list'); }
@@ -394,25 +675,9 @@ function renderHw(){
   tick(); S.timer=setInterval(tick,3000);
 }
 
-function renderSet(){
-  const p=S.open||S.pcs[0];
-  app.innerHTML = head('● İZLEME') + `<header style="padding-top:4px"><div><div class="back" onclick="go('list')">‹ ${p?esc(p.ad):''}</div><div class="name">Aktif ayarlar</div></div></header><div id="set"><div class="note">${p?'Yükleniyor…':'Bir bilgisayar seç.'}</div></div>`;
-  if(!p) return;
-  const tick=async()=>{
-    const d=await poll(p); const box=document.getElementById('set'); if(!box) return;
-    if(!d||d._off){ box.innerHTML='<div class="note">Çevrimdışı.</div>'; return; }
-    { const sm=statusMsg(d); if(sm){ box.innerHTML=`<div class="card a"><b class="${sm.c}">${esc(sm.t)}</b><div class="note" style="padding:6px 0 0">${esc(sm.s)}</div></div>`; return; } }
-    const rows=(d.ayarlar||[]).map(a=>`<div class="row"><span>${a.on?'<span class="dot" style="background:var(--red)"></span>':'<span class="dot" style="background:#555"></span>'}${esc(a.k)}</span><span class="v ${a.on?'grn':'dim'}">${esc(a.v)}</span></div>`).join('');
-    box.innerHTML = `<h3>DURUM</h3><div class="card g">${rows||'<div class="row"><span class="dim">—</span></div>'}</div>
-      <div class="card"><div class="row"><span>Sürüm</span><span>${esc(d.surum)}${d.guncelVar?' <span class="amb">· güncelleme var</span>':''}</span></div></div>
-      <div class="note">Bu bir durum görünümüdür; telefondan hiçbir ayar değiştirilemez.</div>`;
-  };
-  tick(); S.timer=setInterval(tick,3000);
-}
-
 // ---- GÜNCELLEME sekmesi: mobil uygulama + masaustu, tek ekranda ----
 function renderUpd(){
-  app.innerHTML = head('') + `<h3>GÜNCELLEME</h3><div id="upd"><div class="note">Denetleniyor…</div></div>`;
+  app.innerHTML = head('') + `<div class="back" style="margin:0 16px" onclick="go('set')">‹ Ayarlar</div><h3>GÜNCELLEME</h3><div id="upd"><div class="note">Denetleniyor…</div></div>`;
   const tick=async()=>{
     const box=document.getElementById('upd'); if(!box) return;
     const live=[];
@@ -456,6 +721,13 @@ function renderUpd(){
 }
 async function doMobUpdate(pc){
   try{
+    if(!/trycloudflare\.com$/.test(location.hostname) && location.protocol==='https:'){
+      // sabit adres (GitHub Pages): yeni surum oradan gelir; service worker yenilenir, sayfa yeniden yuklenir
+      // onbellekteki eski sayfa atlanir: sayfa ve service worker sunucudan yeniden alinir, adres sorgusuyla yeniden acilir
+      toast('Güncelleniyor…'); try{ await fetch(location.pathname,{cache:'reload'}); await fetch('sw.js',{cache:'reload'}); const rg=await navigator.serviceWorker.getRegistration(); if(rg) await rg.update(); }catch(e){}
+      try{ if('caches' in window){ for(const k of await caches.keys()){ if(k!=='achtung-cfg') await caches.delete(k); } } }catch(e){}
+      setTimeout(()=>location.replace(location.pathname+'?u='+Date.now()),600); return;
+    }
     const base=pcBase(pc); if(!base){ toast('Bilgisayar çevrimdışı.'); return; }
     toast('Güncelleniyor…');
     const r=await fetch(base+'/app',{cache:'no-store'}); if(!r.ok){ toast('Güncelleme alınamadı.'); return; }
@@ -492,15 +764,21 @@ async function enablePush(pc){
 function stopTimers(){ if(S.timer){ clearInterval(S.timer); S.timer=null; } }
 
 // ---- baslat ----
-if(loadCfg()){ if(S.token){ loadPcs(); } else if(S.direct){ S.pcs=[directPc()]; S.pcLoaded=true; } render('list'); } else { render(); }
+if(loadCfg()){ if(S.token){ loadPcs(); } else if(S.direct){ S.pcs=[directPc()]; S.pcLoaded=true; } } 
+{ const gq=new URLSearchParams(location.search).get('go'); if(gq && isPaired()){ S._go=gq; } }
+if(isPaired()){ if(S._go){ const g0=S._go; const wait=()=>{ if(S.pcLoaded){ goHedef(g0); } else setTimeout(wait,300); }; render('list'); wait(); } else render('list'); } else { render(); }
 S.listTimer=setInterval(()=>{ if(S.token && S.tab==='list') loadPcs(); }, 20000);
+// uygulama acikken yonetici bilgisayarinin olaylarini 5 sn'de bir denetle (ustten bildirim + sesli bildirim)
+S.bgTimer=setInterval(()=>{ if(document.hidden) return; const p=admPc(); if(p && Date.now()-S.admAt>5000) poll(p); }, 5000);
+try{ if('speechSynthesis' in window) speechSynthesis.getVoices(); }catch(e){}
 </script>
 <script>
 // Kurulum QR ile tunel uzerinden (/app) acildiginda: service worker ile kabugu onbellege al;
 // boylece ana ekran simgesi tunel adresi degisse / kapansa bile acilir, sonra canli PC'yi yeniden bulur.
 // Yerel dosyadan (file://) acildiysa sessizce atlanir.
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-  try { navigator.serviceWorker.register('sw.js').catch(function(){}); } catch (e) {}
+  // V3: GitHub Pages gibi alt klasorde calisirken sw.js goreli adresten (ayni klasor); tunelde koke kayit
+  try { var swu = /trycloudflare\.com$/.test(location.hostname) ? '/sw.js' : 'sw.js'; navigator.serviceWorker.register(swu).catch(function(){}); } catch (e) {}
 }
 
 // ---- Uygulamayı yükle (telefona gerçek uygulama olarak kur) ----
