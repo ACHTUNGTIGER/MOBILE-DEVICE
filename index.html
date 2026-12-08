@@ -101,9 +101,10 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;',
 function fmtRate(b){ b=+b||0; if(b>=1048576) return (b/1048576).toFixed(1)+' MB/s'; if(b>=1024) return Math.round(b/1024)+' KB/s'; return b+' B/s'; }
 
 // ---- kalici ayar ----
-function saveCfg(){ try{ localStorage.setItem(LS, JSON.stringify({owner:S.owner,repo:S.repo,token:S.token,master:S.master,direct:S.direct})); }catch(e){} }
-function loadCfg(){ try{ const c=JSON.parse(localStorage.getItem(LS)||'null'); if(c){ if(c.token&&c.master){ S.owner=c.owner;S.repo=c.repo;S.token=c.token;S.master=c.master; } if(c.direct&&c.direct.adres&&c.direct.key){ S.direct=c.direct; } return !!(S.token||S.direct); } }catch(e){} return false; }
-function isPaired(){ return !!(S.token || S.direct); }
+function saveCfg(){ try{ localStorage.setItem(LS, JSON.stringify({owner:S.owner,repo:S.repo,token:S.token,master:S.master,direct:S.direct,defter:S.defter})); }catch(e){} }
+function loadCfg(){ try{ const c=JSON.parse(localStorage.getItem(LS)||'null'); if(c){ if(c.master&&(c.token||c.defter)){ S.owner=c.owner;S.repo=c.repo;S.token=c.token||'';S.master=c.master; } if(c.defter&&DEFTER_RE.test(c.defter)) S.defter=c.defter; if(c.direct&&c.direct.adres&&c.direct.key){ S.direct=c.direct; } return !!(S.token||S.direct||(S.defter&&S.master)); } }catch(e){} return false; }
+const DEFTER_RE=/^https:\/\/[a-z0-9.\-]+\.workers\.dev$/;
+function isPaired(){ return !!(S.token || S.direct || (S.defter && S.master)); }
 function directPc(){ return S.direct? {id:'direct', ad:(S.direct.ad||'Bilgisayar'), rol:(S.direct.rol||'yonetici'), adres:S.direct.adres, key:S.direct.key, surum:''} : null; }
 
 // ---- kripto (AES-256-CBC, IV ilk 16 bayt; paneldeki .NET Aes ile ayni) ----
@@ -157,12 +158,26 @@ async function fetchPair(pc){
     const url=`https://${pc.adres}.trycloudflare.com/m?k=${encodeURIComponent(pc.key)}&dev=${encodeURIComponent(DEV)}&ad=${encodeURIComponent(DEVNAME)}&pair=1`;
     const r=await fetch(url,{cache:'no-store'}); if(!r.ok) return;
     const d=await r.json();
-    if(d&&d.kalici&&d.kalici.t&&d.kalici.m){ S.owner=d.kalici.o; S.repo=d.kalici.r; S.token=d.kalici.t; S.master=d.kalici.m; saveCfg(); }
+    if(d&&d.kalici&&d.kalici.t&&d.kalici.m){ S.owner=d.kalici.o; S.repo=d.kalici.r; S.token=d.kalici.t; S.master=d.kalici.m; if(d.kalici.d&&DEFTER_RE.test(d.kalici.d)) S.defter=d.kalici.d; saveCfg(); }
   }catch(e){}
 }
 
 // ---- depodan bilgisayarlari oku ----
+// V8.3: bilgisayar adresleri once adres defterinden (eslesme anahtarindan turetilen anahtarla), olmazsa okuma anahtariyla
+async function mobKey(){ if(S._mk) return S._mk; const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ACHTUNG-MOBIL-DEFTER|'+S.master))); S._mk=Array.from(h).map(b=>b.toString(16).padStart(2,'0')).join(''); return S._mk; }
+async function ghDefter(path){
+  const enc=new TextEncoder(), body=JSON.stringify({yol:path}), ts=String(Math.floor(Date.now()/1000));
+  const k=await crypto.subtle.importKey('raw',enc.encode(await mobKey()),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(ts+'\n/mob/oku\n'+body)))).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const r=await fetch(S.defter+'/mob/oku',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-mob-ts':ts,'x-mob-sig':sig},body});
+  if(!r.ok) throw new Error('defter '+r.status);
+  return r.json();
+}
 async function gh(path){
+  if(S.defter&&S.master&&window.crypto&&crypto.subtle&&!((S.defterBad||0)>Date.now())){
+    try{ return await ghDefter(path); }catch(e){ if(String(e).indexOf('defter 404')>=0) throw new Error('gh 404'); S.defterBad=Date.now()+600000; }
+  }
+  if(!S.token) throw new Error('gh 0');
   const r=await fetch(`https://api.github.com/repos/${S.owner}/${S.repo}/contents/${path}`,
     {headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github+json','User-Agent':'ACHTUNG-Mobile'}});
   if(r.status===401 && await tryRecover()) return gh(path);
@@ -200,7 +215,7 @@ function b64json(content){
   return JSON.parse(t);
 }
 async function loadPcs(){
-  if(!S.token) return;
+  if(!S.token&&!S.defter) return;
   let list=[]; S.lastErr='';
   try{ list=await gh('mobil'); }catch(e){ list=[]; if(String(e).indexOf('404')<0) S.lastErr='Depo okunamadı ('+e+')'; }
   const files=(Array.isArray(list)?list:[]).filter(f=>f&&f.name&&f.name.endsWith('.json'));
@@ -249,6 +264,7 @@ async function poll(pc, cmd, extra){
     const d=await r.json();
     if(sendPush && d && !d.durum && !d.hata) S.pushSent[pc.id]=1;
     if(d&&d.mobVer){ S.mobLatest=d.mobVer; updateBanner(); }
+    if(d&&d.defter&&DEFTER_RE.test(d.defter)&&d.defter!==S.defter){ S.defter=d.defter; saveCfg(); }
     if(d && !d._off && !d.durum && !d.hata && !S.token && S.direct){ fetchPair(S.direct); }
     if(!cmd && d && !d.durum && !d.hata && pc===admPc()){ S.admD=d; S.admAt=Date.now(); onAdmStatus(d); }
     return d;
@@ -378,7 +394,7 @@ window.go_pair=function(){ S.addMode=true; render(); };
 window.logout=function(){
   if(!confirm('Çıkış yapılsın mı? Bu telefondaki eşleşme bilgisi silinir; yeniden girmek için bağlantı kodunu tekrar okutman gerekir.')) return;
   try{ if(S.timer){clearInterval(S.timer);S.timer=null;} }catch(e){}
-  S.owner=null; S.repo=null; S.token=null; S.master=null; S.direct=null; S._pairTried=false; S.addMode=false; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
+  S.owner=null; S.repo=null; S.token=null; S.master=null; S.direct=null; S.defter=null; S._mk=null; S._pairTried=false; S.addMode=false; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
   try{ localStorage.removeItem(LS); }catch(e){}
   try{ toast('Çıkış yapıldı.'); }catch(e){}
   render();
@@ -764,10 +780,10 @@ async function enablePush(pc){
 function stopTimers(){ if(S.timer){ clearInterval(S.timer); S.timer=null; } }
 
 // ---- baslat ----
-if(loadCfg()){ if(S.token){ loadPcs(); } else if(S.direct){ S.pcs=[directPc()]; S.pcLoaded=true; } } 
+if(loadCfg()){ if(S.token||(S.defter&&S.master)){ loadPcs(); } else if(S.direct){ S.pcs=[directPc()]; S.pcLoaded=true; } } 
 { const gq=new URLSearchParams(location.search).get('go'); if(gq && isPaired()){ S._go=gq; } }
 if(isPaired()){ if(S._go){ const g0=S._go; const wait=()=>{ if(S.pcLoaded){ goHedef(g0); } else setTimeout(wait,300); }; render('list'); wait(); } else render('list'); } else { render(); }
-S.listTimer=setInterval(()=>{ if(S.token && S.tab==='list') loadPcs(); }, 20000);
+S.listTimer=setInterval(()=>{ if((S.token||(S.defter&&S.master)) && S.tab==='list') loadPcs(); }, 20000);
 // uygulama acikken yonetici bilgisayarinin olaylarini 5 sn'de bir denetle (ustten bildirim + sesli bildirim)
 S.bgTimer=setInterval(()=>{ if(document.hidden) return; const p=admPc(); if(p && Date.now()-S.admAt>5000) poll(p); }, 5000);
 try{ if('speechSynthesis' in window) speechSynthesis.getVoices(); }catch(e){}
