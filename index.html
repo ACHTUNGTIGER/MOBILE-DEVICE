@@ -90,7 +90,7 @@ let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e)
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V3.2';   // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+const MOB_VER='V3';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
 let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
 const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
 const updbarEl = document.getElementById('updbar');
@@ -179,7 +179,7 @@ async function gh(path){
   }
   if(!S.token) throw new Error('gh 0');
   const r=await fetch(`https://api.github.com/repos/${S.owner}/${S.repo}/contents/${path}`,
-    {cache:'no-store',headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github+json','User-Agent':'ACHTUNG-Mobile'}});   // V3.2: önbellekten eski adres gelmesin
+    {cache:'no-store',headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github+json','User-Agent':'ACHTUNG-Mobile'}});   // V8.3.1: önbellekten eski adres gelmesin
   if(r.status===401 && await tryRecover()) return gh(path);
   if(!r.ok) throw new Error('gh '+r.status);
   return r.json();
@@ -233,11 +233,11 @@ async function loadPcs(){
   const vers=out.map(p=>p.surum).filter(Boolean).sort();
   const newest=vers.length?vers[vers.length-1]:'';
   out.forEach(p=>{ p.guncelVar = p.surum && newest && p.surum<newest; p.newest=newest; });
-  if(!out.length && S.lastErr && (S.pcs||[]).length){ S.pcLoaded=true; return; }   // V3.2: okunamadıysa eski liste kalır
+  if(!out.length && S.lastErr && (S.pcs||[]).length){ S.pcLoaded=true; return; }   // V8.3.1: okunamadıysa eski liste kalır
   S.pcs=out; S.pcLoaded=true;
   if(S.tab==='list') render('list');
 }
-// V3.2: bilgisayara ulaşılamazsa yeni tünel adresi hemen aranır (eskiden liste sekmesinde 20 sn'de bir; ayrıntı ekranında hiç)
+// V8.3.1: bilgisayara ulaşılamazsa yeni tünel adresi hemen aranır (eskiden liste sekmesinde 20 sn'de bir; ayrıntı ekranında hiç)
 async function fixAddr(pc){
   if(!pc||pc.id==='direct'||!(S.token||(S.defter&&S.master))) return false;
   if((S.addrFixAt||0)>Date.now()-5000) return false;
@@ -510,7 +510,7 @@ window.submitKod=function(){
   S.kod=v; S._kodErr=null; toast('Kod gönderiliyor…'); if(window._retick) window._retick();
 };
 
-// ---- ARKADASLAR (V3.1: Steam benzeri liste; yonetici bilgisayarindan) ----
+// ---- ARKADASLAR (Steam benzeri liste; yonetici bilgisayarindan) ----
 function agoTr(s){ if(!s) return ''; const t=Date.parse(s); if(isNaN(t)) return ''; const m=(Date.now()-t)/60000;
   if(m<60) return Math.max(1,Math.round(m))+' dk önce'; if(m<1440) return Math.round(m/60)+' saat önce'; const d=m/1440; if(d<14) return Math.round(d)+' gün önce'; if(d<60) return Math.round(d/7)+' hafta önce'; return Math.round(d/30)+' ay önce'; }
 function ini(n){ n=String(n||'').replace(/[^\p{L}\p{N}]/gu,''); return (n.slice(0,2)||'?').toUpperCase(); }
@@ -804,7 +804,7 @@ if(loadCfg()){ if(S.token||(S.defter&&S.master)){ loadPcs(); } else if(S.direct)
 { const gq=new URLSearchParams(location.search).get('go'); if(gq && isPaired()){ S._go=gq; } }
 if(isPaired()){ if(S._go){ const g0=S._go; const wait=()=>{ if(S.pcLoaded){ goHedef(g0); } else setTimeout(wait,300); }; render('list'); wait(); } else render('list'); } else { render(); }
 S.listTimer=setInterval(()=>{ if((S.token||(S.defter&&S.master)) && S.tab==='list') loadPcs(); }, 10000);
-// V3.2: uygulama öne gelince (bildirime dokununca, ana ekrandan açınca) liste ve adres hemen yenilenir
+// V8.3.1: uygulama öne gelince (bildirime dokununca, ana ekrandan açınca) liste ve adres hemen yenilenir
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && (S.token||(S.defter&&S.master))){ S.addrFixAt=0; loadPcs(); } });
 // uygulama acikken yonetici bilgisayarinin olaylarini 5 sn'de bir denetle (ustten bildirim + sesli bildirim)
 S.bgTimer=setInterval(()=>{ if(document.hidden) return; const p=admPc(); if(p && Date.now()-S.admAt>5000) poll(p); }, 5000);
