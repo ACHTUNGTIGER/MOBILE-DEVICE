@@ -31,6 +31,8 @@ h3{font-size:12px;font-weight:bold;color:var(--red);margin:14px 16px 6px;letter-
 .gauges{display:flex;gap:8px;margin:0 12px 10px}.gg{flex:1;background:var(--pan);padding:10px;text-align:center;border-radius:2px}
 .gg b{display:block;font-size:20px}.gg span{font-size:11px;color:var(--mut)}
 .bar{height:4px;background:#26262c;margin-top:6px;border-radius:2px;overflow:hidden}.bar i{display:block;height:4px;background:var(--red)}
+.strip{display:flex;gap:6px;margin:0 12px 10px}.strip>div{flex:1;min-width:0;background:#0d0d10;border-left:3px solid var(--red);padding:6px 7px 5px;border-radius:2px}.strip span{display:block;font-size:9.5px;color:var(--mut);letter-spacing:.3px}.strip b{display:block;font-size:17px;line-height:20px;font-variant-numeric:tabular-nums}.strip i{display:block;font-style:normal;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.wl .r{color:#ff6b6b}.wl .a{color:var(--amb)}.wl .g{color:var(--grn)}.wl .i{color:var(--ice)}.wl .m{color:var(--mut)}.wl .t{color:#e6e6e6}
 .log{background:#000;margin:0 12px;padding:9px 11px;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#ff6a6a;line-height:17px;max-height:40vh;overflow:auto;border-radius:2px}
 .log .t{color:#666}
 .seg{display:flex;margin:4px 12px 8px;background:var(--pan);border:1px solid #26262c;border-radius:2px;overflow:hidden}
@@ -90,7 +92,7 @@ let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e)
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V3';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+const MOB_VER='V4';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
 let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
 const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
 const updbarEl = document.getElementById('updbar');
@@ -249,7 +251,9 @@ async function fixAddr(pc){
 }
 
 // ================= V3: ortak =================
-let PREF={bp:31,vib:1,ses:1,qOn:0,sh:23,eh:8}; try{ Object.assign(PREF, JSON.parse(localStorage.getItem('achtung-mobile-pref')||'{}')); }catch(e){}
+let PREF={bp:31|32|128,vib:1,ses:1,qOn:0,sh:23,eh:8,pv:4}; try{ Object.assign(PREF, JSON.parse(localStorage.getItem('achtung-mobile-pref')||'{}')); }catch(e){}
+// V4: WATCHER kritik ve günlük rapor bildirimleri eski tercihlere de açık eklenir (bir kez)
+if((PREF.pv||0)<4){ PREF.bp=(PREF.bp||31)|32|128; PREF.pv=4; try{ localStorage.setItem('achtung-mobile-pref', JSON.stringify(PREF)); }catch(e){} }
 function savePref(){ try{ localStorage.setItem('achtung-mobile-pref', JSON.stringify(PREF)); }catch(e){} S.pushSent={}; saveSwCfg(); }
 S.pushSent={}; S.adm=null; S.admD=null; S.admAt=0; S.evSeen=null; S.repSel='ben'; S.repTur='gunluk'; S.repTxt=null;
 function admPc(){ return (S.pcs||[]).find(p=>p.rol==='yonetici'&&p.key) || (S.pcs||[])[0] || null; }
@@ -332,7 +336,10 @@ function goHedef(h){
 function saveSwCfg(){
   try{
     const p=admPc(); if(!p||!p.adres||!('caches' in window)) return;
-    caches.open('achtung-cfg').then(c=>c.put(new URL('cfg.json',location.href).href, new Response(JSON.stringify({base:pcBase(p),k:p.key,dev:DEV,vib:PREF.vib?1:0}),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});
+    const put=(x)=>caches.open('achtung-cfg').then(c=>c.put(new URL('cfg.json',location.href).href, new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});
+    const cf={base:pcBase(p),k:p.key,dev:DEV,vib:PREF.vib?1:0};
+    // V4: tünel adresi değişince bildirim yeni adresi adres defterinden bulsun (yalnızca okuma imzası; ana parola saklanmaz)
+    if(S.defter&&S.master&&p.id&&p.id!=='direct'&&window.crypto&&crypto.subtle){ mobKey().then(mk=>put(Object.assign(cf,{defter:S.defter,mk,id:p.id}))).catch(()=>put(cf)); } else put(cf);
   }catch(e){}
 }
 
@@ -486,7 +493,16 @@ function renderLive(){
       : `<div class="card d"><div class="row"><span class="mut">Şu an oyunda değil</span><span class="pill">boşta</span></div></div>`;
     const wat = d.watcher? `<div class="card g"><div class="row"><span class="mut">WATCHER</span><span class="v grn" style="font-size:13px">${esc(d.watcher)}</span></div></div>` : '';
     const ay=(d.ayarlar||[]).map(a=>`<div class="row"><span>${a.on?'<span class="dot" style="background:var(--red)"></span>':'<span class="dot" style="background:#555"></span>'}${esc(a.k)}</span><span class="v ${a.on?'grn':'dim'}">${esc(a.v)}</span></div>`).join('');
-    box.innerHTML = game + wat +
+    const sr=d.serit; const jn=a=>a.filter(Boolean).join(' · ');
+    const strip = sr ? `<div class="strip">
+        <div><span>EKRAN KARTI</span><b>${sr.gpuOk?'%'+sr.gpuU:'—'}</b><i class="ice">${jn([sr.gpuT>0&&sr.gpuT+'°',sr.gpuMhz>0&&sr.gpuMhz+' MHz',sr.gpuW>0&&sr.gpuW+' W'])||'&nbsp;'}</i></div>
+        <div style="border-left-color:var(--ice)"><span>İŞLEMCİ</span><b>%${sr.cpuU}</b><i class="ice">${jn([sr.cpuT>0&&sr.cpuT+'°',sr.ghz>0&&String(sr.ghz).replace('.',',')+' GHz'])||'&nbsp;'}</i></div>
+        <div style="border-left-color:var(--amb)"><span>BELLEK</span><b>${sr.memT>0?String(sr.memU).replace('.',','):'—'}</b><i class="mut">${sr.memT>0?'/ '+sr.memT+' GB':'&nbsp;'}</i></div>
+        <div style="border-left-color:var(--grn)"><span>FPS</span><b>${sr.fps>0?sr.fps:'—'}</b><i class="mut">${sr.fps>0&&sr.low>0?'%1: '+sr.low:(sr.oyun?'panel kapalı':'oyun yok')}</i></div></div>` : '';
+    const wak = (d.watAkis||[]).slice(-40).map(l=>`<span class="t" style="color:var(--dim)">${esc(l.t)}</span> <span class="${esc(l.c)}">${esc(l.m)}</span>`).join('<br>');
+    // V4: kaydırma yeri korunur (en alttaysa güncel satırı takip eder, yukarı kaydırınca yerinde kalır)
+    const scr={}; box.querySelectorAll('.log[data-k]').forEach(e=>{ scr[e.dataset.k]={top:e.scrollTop, bot:(e.scrollHeight-e.scrollTop-e.clientHeight)<24}; });
+    box.innerHTML = strip + game + wat +
      `<div class="gauges">
         <div class="gg"><span>İşlemci</span><b>%${o.cpu??'—'}</b><span class="ice">${o.cpuTemp?o.cpuTemp+' °C':''}</span><div class="bar"><i style="width:${o.cpu||0}%"></i></div></div>
         <div class="gg"><span>Ekran kartı</span><b>%${o.gpu??'—'}</b><span class="ice">${o.gpuTemp?o.gpuTemp+' °C':''}</span><div class="bar"><i style="width:${o.gpu||0}%"></i></div></div>
@@ -495,10 +511,12 @@ function renderLive(){
       <h3>SON 1 SAAT</h3><div class="card">${chartSvg(d.gecmis)}</div>
       <h3>PANELDE SEÇİLİ AYARLAR</h3><div class="card g">${ay||'<div class="row"><span class="dim">—</span></div>'}</div>
       ${d.guncelVar?`<div class="card a"><div class="row"><b class="amb">⚠ Kurmadığı güncelleme var</b><span class="amb">${esc(d.guncelSurum||'')}</span></div></div>`:''}
+      ${d.watAkis?`<h3>WATCHER CANLI AKIŞ</h3><div class="log wl" data-k="w">${wak||'<span class="dim">—</span>'}</div>`:''}
       <h3>PANEL AKIŞI</h3>
-      <div class="log">${(d.akis||[]).slice(-40).map(l=>{const m=String(l).match(/^\[?(\d{2}:\d{2}(:\d{2})?)\]?\s*(.*)$/); return m?`<span class="t">${m[1]}</span> ${esc(m[3])}`:esc(l);}).join('<br>')||'<span class="dim">—</span>'}</div>
+      <div class="log" data-k="p">${(d.akis||[]).slice(-40).map(l=>{const m=String(l).match(/^\[?(\d{2}:\d{2}(:\d{2})?)\]?\s*(.*)$/); return m?`<span class="t">${m[1]}</span> ${esc(m[3])}`:esc(l);}).join('<br>')||'<span class="dim">—</span>'}</div>
       <button class="btn s" onclick="render('hw')">Donanım ayrıntıları</button>
       <div class="note">Yalnızca izleme · dosya adları ve kişisel bilgiler akışa konmaz.</div>`;
+    box.querySelectorAll('.log[data-k]').forEach(e=>{ const o=scr[e.dataset.k]; e.scrollTop = (!o||o.bot) ? e.scrollHeight : o.top; });
     const lst=document.getElementById('lst'); if(lst){ lst.className='grn'; lst.textContent='●'; }
   };
   window._retick=tick; tick(); S.timer=setInterval(tick,2000);
@@ -628,7 +646,7 @@ function renderRep(){
   if(!p) return;
   const draw=(d)=>{
     const box=document.getElementById('rep'); if(!box) return;
-    const fr=(d.arkadaslar||[]).filter(x=>(x.raporlar||[]).length || x.iliski==='takip');
+    const fr=(d.arkadaslar||[]).filter(x=>(x.raporlar||[]).length || ['arkadas','takip','takipIstek'].includes(x.iliski));      // V4: bütün arkadaşlar sekme olur
     let html=`<div class="seg" style="overflow-x:auto"><div class="${S.repSel==='ben'?'on':''}" onclick="S.repSel='ben';S.repTxt=null;renderRep()">Ben</div>${fr.map(x=>`<div class="${S.repSel===x.id?'on':''}" onclick="S.repSel='${esc(x.id)}';S.repTxt=null;renderRep()">${esc(x.ad)}</div>`).join('')}</div>`;
     if(S.repSel==='ben'){
       const r=d.raporlar||{}; const h=r.hafta||{}, a=r.ay||{};
@@ -644,6 +662,12 @@ function renderRep(){
     } else {
       const x=fr.find(q=>q.id===S.repSel); if(!x){ S.repSel='ben'; return draw(d); }
       const turs=[['gunluk','Günlük'],['oyun','Oyun'],['haftalik','Haftalık']];
+      if(x.iliski!=='takip' && !(x.raporlar||[]).length){
+        const btn = x.iliski==='takipIstek' ? '<div class="note amb" style="padding:6px 0 0">Takip isteği gönderildi, arkadaşın onayı bekleniyor.</div>'
+          : (d.telDavet ? `<button class="btn" style="margin-top:8px;width:100%" onclick="arkCmd('ark-takip',{id:'${esc(x.id)}'})">TAKİP ET</button>` : '<div class="note dim" style="padding:6px 0 0">Takip isteğini bilgisayardaki ACHTUNG > Arkadaşlar\'dan gönderebilirsin (telefondan istek izni kapalı).</div>');
+        html+=`<div class="card d"><div class="row"><b>${esc(x.ad)}</b><span class="mut" style="font-size:12px">${x.online?'çevrimiçi':'çevrimdışı'}</span></div><div class="note" style="padding:6px 0 0">Raporlar takip onaylanınca gelir (günlük, oyun ve haftalık).</div>${btn}</div>`;
+        box.innerHTML=html; return;
+      }
       const list=(x.raporlar||[]).filter(f=>f.tur===S.repTur);
       html+=`<div class="seg">${turs.map(([k,l])=>`<div class="${S.repTur===k?'on':''}" onclick="S.repTur='${k}';S.repTxt=null;renderRep()">${l} · ${(x.raporlar||[]).filter(f=>f.tur===k).length}</div>`).join('')}</div>`;
       if(S.repTxt){ html+=`<div class="back" style="margin:4px 16px" onclick="S.repTxt=null;renderRep()">‹ ${esc(S.repTxt.dosya)}</div><div class="log" style="color:#ddd;white-space:pre-wrap;max-height:none">${esc(S.repTxt.metin||'(boş)')}</div>`; }
@@ -673,16 +697,21 @@ function renderSet(){
       ${tg('p8','Çevrimiçi / çevrimdışı','arkadaşın ACHTUNG\'u açılınca / kapanınca',ck(8))}
       ${tg('p4','Isı uyarısı','eşik bilgisayarda ACHTUNG MOBILE sayfasından',ck(4))}
       ${tg('p16','Güncelleme','yeni ACHTUNG OS sürümü',ck(16))}</div>
+    <h3>WATCHER BİLDİRİMLERİ</h3><div class="card">
+      ${tg('p32','Kritik uyarılar','ısı, çökme, sürücü hatası · sessiz saatlerde de gelir',ck(32))}
+      ${tg('p64','Önemli notlar','uyarı düzeyindeki satırlar · en çok 5 dakikada bir',ck(64))}
+      ${tg('p128','Günlük rapor','gece hazırlanan günlük rapor',ck(128))}
+      <div class="note" style="padding:4px 0 0">Bildirimin başlığında hangi bilgisayardan geldiği yazar. Arkadaş bildirimleri yukarıdaki "Çevrimiçi / çevrimdışı" ile.</div></div>
     <h3>UYGULAMA AÇIKKEN</h3><div class="card">
       ${tg('pv','Titreşim','',PREF.vib?'checked':'')}
       ${tg('ps','WATCHER sesli bildirim','"ACHTUNG: BLowler War Thunder oyununa giriş yaptı" · oyun adı İngilizce okunur · yalnızca uygulama açıkken',PREF.ses?'checked':'')}
       <button class="btn s" style="margin:6px 0 0;width:100%" onclick="speak('BLowler|War Thunder|oyununa giriş yaptı.')">Sesi dene</button></div>
-    <h3>SESSİZ SAATLER</h3><div class="card">${tg('pq','Sessiz saatler','bu saatlerde bildirim gelmez (ısı uyarısı hariç)',PREF.qOn?'checked':'')}
+    <h3>SESSİZ SAATLER</h3><div class="card">${tg('pq','Sessiz saatler','bu saatlerde bildirim gelmez (ısı uyarısı ve WATCHER kritik hariç)',PREF.qOn?'checked':'')}
       <div class="row"><span class="mut">Başlangıç</span><select id="qsh" style="background:#111;color:#fff;border:1px solid #333;padding:6px">${hrs(PREF.sh)}</select></div>
       <div class="row"><span class="mut">Bitiş</span><select id="qeh" style="background:#111;color:#fff;border:1px solid #333;padding:6px">${hrs(PREF.eh)}</select></div></div>
     <button class="btn s" onclick="render('upd')">Güncelleme ${updAvail().mob||updAvail().desk?'<span class="amb">● yeni</span>':''}</button>
     <div class="note">Tercihler bilgisayara bir sonraki bağlantıda iletilir. Bildirimler yönetici bilgisayarı açıkken gönderilir; iPhone'da uygulama ana ekrana ekli olmalı.</div>`;
-  const upd=()=>{ let bp=0; [1,2,4,8,16].forEach(k=>{ const e=document.getElementById('p'+k); if(e&&e.checked) bp|=k; }); PREF.bp=bp||32;
+  const upd=()=>{ let bp=0; [1,2,4,8,16,32,64,128].forEach(k=>{ const e=document.getElementById('p'+k); if(e&&e.checked) bp|=k; }); PREF.bp=bp||256;
     PREF.vib=document.getElementById('pv').checked?1:0; PREF.ses=document.getElementById('ps').checked?1:0; PREF.qOn=document.getElementById('pq').checked?1:0;
     PREF.sh=+document.getElementById('qsh').value; PREF.eh=+document.getElementById('qeh').value; savePref(); toast('Kaydedildi.'); if(admPc()) poll(admPc()); };
   app.querySelectorAll('input[type=checkbox],select').forEach(e=>e.addEventListener('change',upd));
