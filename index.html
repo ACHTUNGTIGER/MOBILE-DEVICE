@@ -92,7 +92,7 @@ let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e)
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V4';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+const MOB_VER='V5';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
 let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
 const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
 const updbarEl = document.getElementById('updbar');
@@ -348,14 +348,14 @@ function render(tab){
   if(tab) S.tab=tab;
   stopTimers();
   if(!isPaired() || S.addMode){ updateBanner(); return renderPair(); }
-  const f={list:renderList, live:renderLive, hw:renderHw, ark:renderArk, rep:renderRep, set:renderSet, upd:renderUpd}[S.tab]||renderList;
+  const f={list:renderList, live:renderLive, alt:renderAlt, hw:renderHw, ark:renderArk, rep:renderRep, set:renderSet, upd:renderUpd}[S.tab]||renderList;
   f(); renderTabs(); updateBanner();
 }
 function renderTabs(){
   if(!isPaired()){ tabsEl.innerHTML=''; return; }
   const u=updAvail();
   const cur = S.tab==='hw'?'live' : S.tab==='upd'?'set' : S.tab;
-  const t=[['list','▣','Bilgisayar'],['live','≋','Canlı'],['ark','☺','Arkadaşlar'],['rep','▤','Raporlar'],['set','☰','Ayarlar']];
+  const t=[['list','▣','Bilgisayar'],['live','≋','Canlı']].concat(S.altSeen?[['alt','✎','Altyazı']]:[]).concat([['ark','☺','Arkadaşlar'],['rep','▤','Raporlar'],['set','☰','Ayarlar']]);      // V5: Türkçe altyazı sekmesi (bilgisayar altyazıyı telefona gönderince)
   tabsEl.innerHTML=t.map(([k,ic,lb])=>`<div class="${cur===k?'on':''}" style="position:relative" onclick="go('${k}')">${(k==='set'&&(u.mob||u.desk)&&cur!=='set')?'<span class="dotu"></span>':''}<b>${ic}</b>${lb}</div>`).join('');
 }
 function updAvail(){ return {mob: !!(S.mobLatest && S.mobLatest!==MOB_VER), desk: (S.pcs||[]).some(p=>p.guncelVar)}; }
@@ -459,6 +459,25 @@ function pcChips(){
   if((S.pcs||[]).length<2) return '';
   return `<div class="seg" style="overflow-x:auto">${S.pcs.map(p=>`<div class="${S.open&&S.open.id===p.id?'on':''}" onclick="S.open=S.pcs.find(x=>x.id==='${esc(p.id)}');render('live')">${esc(p.ad)}</div>`).join('')}</div>`;
 }
+// V5: Türkçe altyazı (ACHTUNG > Oyun içi panel > Türkçe altyazı > Nerede göster: Telefon). Yalnızca izleme.
+const ALT_DIL={rus_Cyrl:'Rusça',ukr_Cyrl:'Ukraynaca',eng_Latn:'İngilizce',deu_Latn:'Almanca',fra_Latn:'Fransızca',spa_Latn:'İspanyolca',ita_Latn:'İtalyanca',por_Latn:'Portekizce',pol_Latn:'Lehçe',jpn_Jpan:'Japonca',zho_Hans:'Çince',kor_Hang:'Korece'};
+function renderAlt(){
+  const p=S.open||admPc(); if(!p){ return render('list'); } S.open=p;
+  app.innerHTML = head('● ALTYAZI') + pcChips() + `<div id="alt"><div class="note">Bekleniyor…</div></div>
+    <div class="note dim" style="margin-top:10px">Yalnızca izleme: telefondan ayar değiştirilemez.</div>`;
+  const tick=async()=>{
+    const d=await poll(p); const box=document.getElementById('alt'); if(!box) return;
+    if(!d||d._off){ box.innerHTML=offBox(); return; }
+    const a=d.altyazi;
+    if(!a||!(a.s||[]).length){ box.innerHTML='<div class="card d"><div class="row"><span class="mut">Şu an Türkçe altyazı yok</span><span class="pill">boşta</span></div></div>'; return; }
+    const L=(a.s||[]).slice().reverse();
+    box.innerHTML=`<div class="note grn" style="padding:0 0 8px">● ${esc(a.oyun||'')} · ${esc(ALT_DIL[a.dil]||'kaynak')} → Türkçe</div>`+
+      L.map((x,i)=>`<div class="card" style="border-left-color:${i===0?'var(--red)':'#333'};${i===0?'background:#1d1416':''}">
+        <div class="mut" style="font-size:10px">${esc(x.t)}${x.a?' · '+esc(x.a):''}</div>
+        <div style="font-size:${i===0?16:13}px;${i===0?'font-weight:600':''};margin-top:2px">${esc(x.m)}</div></div>`).join('');
+  };
+  tick(); S.timer=setInterval(tick,1000);
+}
 function renderLive(){
   const p=S.open||admPc(); if(!p){ return render('list'); } S.open=p;
   app.innerHTML = head('● CANLI') + pcChips() +
@@ -481,6 +500,7 @@ function renderLive(){
     }
     { const sb=smBox(d); if(sb){ box.innerHTML=sb; return; } }
     S.kod=''; S._kodErr=null; if(!S.timer) S.timer=setInterval(tick,2000);
+    if(d.altyazi&&!S.altSeen){ S.altSeen=true; renderTabs(); }      // V5
     const o=d.olcum||{}, k=d.oyunKart;
     const game = k&&k.ad ? `<div class="card" style="border-left-color:var(--red)">
         <div class="row"><span class="name">${esc(k.ad)}</span><span class="pill on">OYUNDA${k.sn?' · '+fmtSn(k.sn):''}</span></div>
