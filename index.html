@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
@@ -92,11 +92,39 @@ let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e)
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V5';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; bilgisayardaki /appver ile karsilastirilir)
+const MOB_VER='V7';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; sabit adresteki sayfayla karsilastirilir)
+const MOB_NOT=["Bilgisayar açılmasa bile son teknik rapor burada: donanım şeması, bulgu, kanıtlar ve güvenli adım","Raporlar > Arıza: olaylar, servise paylaşma ve USB raporunu içe aktarma","Bağlantı kesilince bildirim (bilgisayarda sen açarsan)","Bilgisayarların tek listede"];
+const MOB_CACHE='achtung-mobile-v7';     // service worker ile ayni ad (Get-MobSwJs)
+// ---- V9.5.2 SURUM DENETIMI: rozet, serit, liste ve ayrinti yalnizca buradan okur ----
+/*SURUM-BAS*/
+function surumParca(v){ const m=String(v||'').match(/\d+(?:\.\d+)*/); return m? m[0].split('.').map(Number) : null; }
+function surumKiyas(a,b){ const x=surumParca(a), y=surumParca(b); if(!x||!y) return null; for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d>0?1:-1; } return 0; }
+function mobSayfaOku(t){
+  // sabit adresteki sayfanin metni -> surum + notlar; yarim ya da baska bir sayfa kabul edilmez
+  t=String(t||''); const m=t.match(/const MOB_VER='(V\d+(?:\.\d+)*)'/); if(!m||t.length<20000||!/<\/html>\s*$/.test(t)) return null;
+  let n=[]; try{ const k=t.match(/const MOB_NOT=(\[[^\n]*\]);/); if(k) n=JSON.parse(k[1]).slice(0,12).map(x=>String(x).slice(0,200)); }catch(e){}
+  return {surum:m[1], notlar:n};
+}
+function mobKarar(yuklu, okunan){
+  if(!okunan||!okunan.surum) return {durum:'denetlenemedi'};
+  const k=surumKiyas(okunan.surum,yuklu); if(k===null) return {durum:'denetlenemedi'};
+  return k>0? {durum:'yeni',surum:okunan.surum,notlar:okunan.notlar||[]} : {durum:'guncel'};
+}
+function pcKarar(d){
+  // d: bilgisayarin canli cevabi. Baska bilgisayarin ya da depodaki son kaydin surumu olcu degildir.
+  if(!d||d._off) return {durum:'cevrimdisi'};
+  if(d.durum||d.hata) return {durum:'denetlenemedi'};
+  if(d.guncelVar) return {durum:'yeni',surum:d.guncelSurum||'',notlar:d.guncelNot||'',kurulu:d.surum||''};
+  if(d.guncelDurum!==undefined && ['ayni','yerel'].indexOf(d.guncelDurum)<0) return {durum:'denetlenemedi',kurulu:d.surum||''};
+  return {durum:'guncel',kurulu:d.surum||''};
+}
+function kendiPc(pcs){ const y=(pcs||[]).filter(p=>p.rol==='yonetici'); return y.length? y : (pcs||[]); }      // arkadas bilgisayari rozet yakmaz
+function rozet(mob, pcs, durumlar){ return {mob: !!(mob&&mob.durum==='yeni'), desk: kendiPc(pcs).some(p=>{ const k=(durumlar||{})[p.id]; return !!(k&&k.durum==='yeni'); })}; }
+/*SURUM-SON*/
 let PUSHSUB=''; try{ PUSHSUB=localStorage.getItem('achtung-mobile-push')||''; }catch(e){}   // base64(JSON abonelik)
 const app = document.getElementById('app'), tabsEl = document.getElementById('tabs'), toastEl = document.getElementById('toast');
 const updbarEl = document.getElementById('updbar');
-S.mobLatest='';   // bilgisayardan okunan en yeni mobil surum
+S.mob={durum:''}; S.mobAt=0; S.pcDurum={}; S.kurHata='';   // V9.5.2: tek surum denetiminin sonuclari
 
 function toast(t){ toastEl.textContent=t; toastEl.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>toastEl.classList.remove('show'),2600); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -231,12 +259,9 @@ async function loadPcs(){
       out.push({id:f.name.replace('.json',''), ad:j.ad||'Bilgisayar', rol:j.rol||'yonetici', adres:j.adres, key, surum:j.surum||'', ts:j.ts});
     }catch(e){ S.lastErr='Bilgisayar kaydı okunamadı ('+e+')'; }
   }
-  // guncelleme: en yuksek surum "en guncel" sayilir
-  const vers=out.map(p=>p.surum).filter(Boolean).sort();
-  const newest=vers.length?vers[vers.length-1]:'';
-  out.forEach(p=>{ p.guncelVar = p.surum && newest && p.surum<newest; p.newest=newest; });
+  // V9.5.2: depodaki surum yalnizca "son bilinen" surumdur; guncelleme karari canli cevaptan verilir (pcKarar)
   if(!out.length && S.lastErr && (S.pcs||[]).length){ S.pcLoaded=true; return; }   // V8.3.1: okunamadıysa eski liste kalır
-  S.pcs=out; S.pcLoaded=true;
+  S.pcs=out; S.pcLoaded=true; acilCek(false);
   if(S.tab==='list') render('list');
 }
 // V8.3.1: bilgisayara ulaşılamazsa yeni tünel adresi hemen aranır (eskiden liste sekmesinde 20 sn'de bir; ayrıntı ekranında hiç)
@@ -283,7 +308,8 @@ async function poll0(pc, cmd, extra){
     if(!r.ok) return {_off:true};
     const d=await r.json();
     if(sendPush && d && !d.durum && !d.hata) S.pushSent[pc.id]=1;
-    if(d&&d.mobVer){ S.mobLatest=d.mobVer; updateBanner(); }
+    if(d && !cmd && !d.durum && !d.hata) acAnahtarAl(pc,d);
+    if(d && !cmd){ S.pcDurum[pc.id]=pcKarar(d); updateBanner(); }
     if(d&&d.defter&&DEFTER_RE.test(d.defter)&&d.defter!==S.defter){ S.defter=d.defter; saveCfg(); }
     if(d && !d._off && !d.durum && !d.hata && !S.token && S.direct){ fetchPair(S.direct); }
     if(!cmd && d && !d.durum && !d.hata && pc===admPc()){ S.admD=d; S.admAt=Date.now(); onAdmStatus(d); }
@@ -329,7 +355,7 @@ function speak(s){
   }catch(e){}
 }
 function goHedef(h){
-  if(h==='ark') return go('ark'); if(h==='rapor') return go('rep'); if(h==='upd') return go('upd');
+  if(h==='ark') return go('ark'); if(h==='rapor'){ S.repSek='oyun'; return go('rep'); } if(h==='acil'){ acilCek(true); return go('list'); } if(h==='upd') return go('upd');
   if(h==='live'){ S.open=admPc(); return go('live'); } return go('list');
 }
 // service worker: bildirim gelince olay metnini bu adresten ceker (yalnizca yonetici bilgisayari; anahtar telefonda kalir)
@@ -343,22 +369,260 @@ function saveSwCfg(){
   }catch(e){}
 }
 
+// ================= V9.5.3: ACIL DURUM BAGLANTISI =================
+// Bilgisayar kapaliyken depodaki son sifreli rapor okunur ve YALNIZCA bu telefonda acilir. Eski kayit hicbir yerde canli gosterilmez.
+/*ACIL-BAS*/
+const AC_LS='achtung-mobile-acil', AC_GUN=30*86400000;
+const AC_RENK={yesil:'#4cc38a',sari:'#ffd24a',turuncu:'#ff8a1f',kirmizi:'#d1000f',gri:'#55555c'};
+const AC_RENKAD={gri:'Bilinmiyor / taranmadı',yesil:'Test başarılı',sari:'Anormal, takip et',turuncu:'Güçlü şüphe',kirmizi:'Kritik uyarı / test başarısız'};
+const AC_GUVEN={insufficient:'yetersiz',low:'düşük',medium:'orta',high:'yüksek'};
+const AC_TUR={board:'Anakart',cpu:'İşlemci',gpu:'Ekran kartı',memory_module:'Bellek',memory_slot:'Boş bellek yuvası',disk_nvme:'NVMe disk',disk_sata:'SATA disk',disk_other:'Disk',power:'Güç',cooling:'Soğutma'};
+const AC_NEDEN={slot:'Bellek yuvası',module:'Bellek modülü',board_memory_channel:'Anakart üzerindeki bellek hattı',cpu_imc:'İşlemcinin bellek denetleyicisi',firmware:'BIOS uyumu',cable:'Kablo',controller:'Denetleyici',power:'Güç kesintisi',driver:'Sürücü',heat:'Isı',card:'Ekran kartı',board:'Anakart',cpu:'İşlemci',overclock:'Hız aşırtma',freeze:'Donma sonrası zorla kapatma',crash:'Sistem çökmesi',disk:'Disk',filesystem:'Dosya sistemi',pcie_device:'PCIe aygıtı',app:'Uygulama',removed:'Modül çıkarılmış',age:'Doğal yıpranma'};
+const AC_ADIM={none:'Bir şey yapman gerekmiyor.',backup_first:'Önce önemli dosyalarını başka bir diske ya da buluta yedekle. Bu diskte yoğun tarama yapma.',check_cable:'Bilgisayar kapalıyken SATA kablosunu ve yuvasını kontrol et. Sayaç yeniden artarsa kabloyu değiştir.',memory_test:'Windows Bellek Tanılama\'yı çalıştır. Test yalnızca erişebildiği bellek aralığını dener.',guided_compare:'Modülleri tek tek ve farklı yuvada deneyerek karşılaştır. Bilgisayar kapalı ve fişi çekili olmalı; emin değilsen servise ver.',watch_repeat:'Şimdilik izle. Aynı kayıt yinelenirse raporu servise göster.',gpu_driver:'Oyunu hız aşırtması olmadan dene. Yinelerse sürücüyü üreticinin sayfasından temiz kurulumla yenile.',service:'Raporu servise göster. Kesin tespit için servis incelemesi gerekir.',open_reports:'Olay saatindeki kayıtlara bak. Duruşun nedeni bu kayıtla belirlenemiyor.',update_retry:'Windows Update\'ten güncellemeyi yeniden dene.',battery_plan:'Pil kapasitesi düşmüş. Uzun süre prizsiz kalacaksan yenisini planla.'};
+function acIki(n){ return String(n).padStart(2,'0'); }
+function acTarih(z,yil){ const d=z instanceof Date?z:new Date(z); if(isNaN(d)) return 'bilinmiyor'; return acIki(d.getDate())+'.'+acIki(d.getMonth()+1)+(yil?'.'+d.getFullYear():'')+' '+acIki(d.getHours())+'.'+acIki(d.getMinutes()); }
+function acGun(z){ const d=new Date(z), s=new Date(); if(isNaN(d)) return 'bilinmiyor'; return d.toDateString()===s.toDateString()? 'Bugün '+acIki(d.getHours())+'.'+acIki(d.getMinutes()) : acTarih(d); }
+function acYas(z,simdi){ const dk=Math.floor(((simdi||Date.now())-new Date(z).getTime())/60000); if(!(dk>=0)) return ''; return dk<1?'az önce':dk<60?dk+' dk önce':dk<1440?Math.floor(dk/60)+' saat önce':Math.floor(dk/1440)+' gün önce'; }
+function acOnce(z,ref){ const dk=Math.round((new Date(ref)-new Date(z))/60000); return dk>=1&&dk<1440? ' · '+(dk<60?dk+' dk':Math.floor(dk/60)+' saat')+' önce' : ''; }
+// ---- sifre cozme: RFC 7518 A256CBC-HS512 (once etiket dogrulanir, sonra cozulur) ----
+async function acCoz(k64, paket, aad){
+  const k=b64ToBuf(k64), p=String(paket||'').split('.'); if(k.length!==64||p.length!==3) throw new Error('bicim');
+  const iv=b64ToBuf(p[0]), ct=b64ToBuf(p[1]), tag=b64ToBuf(p[2]), ad=new TextEncoder().encode(aad); if(iv.length!==16||tag.length!==32||!ct.length||ct.length%16) throw new Error('bicim');
+  const al=new Uint8Array(8); new DataView(al.buffer).setUint32(4,ad.length*8); const m=new Uint8Array(ad.length+16+ct.length+8); m.set(ad); m.set(iv,ad.length); m.set(ct,ad.length+16); m.set(al,ad.length+16+ct.length);
+  const mk=await crypto.subtle.importKey('raw',k.slice(0,32),{name:'HMAC',hash:'SHA-512'},false,['sign']); const h=new Uint8Array(await crypto.subtle.sign('HMAC',mk,m)); let f=0; for(let i=0;i<32;i++) f|=h[i]^tag[i]; if(f) throw new Error('etiket');
+  const ek=await crypto.subtle.importKey('raw',k.slice(32),{name:'AES-CBC'},false,['decrypt']); return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv},ek,ct));
+}
+function acAad(rid,r,z){ return 'achtung-acil|1|'+rid+'|'+r+'|'+z; }
+// ---- yalnizca bilinen alanlar ve turler alinir; gerisi atilir (rapor ya da USB dosyasi kotu niyetli olsa da) ----
+function acMetin(v,n){ return String(v==null?'':v).replace(/[\u0000-\u001f]/g,' ').slice(0,n||200); }
+function acZ(v){ const s=String(v||''); return /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(s)&&!isNaN(new Date(s))? s.replace(/\.\d+Z$/,'Z') : ''; }
+function acDizi(v){ if(v&&!Array.isArray(v)&&Array.isArray(v.value)&&'Count' in v) return v.value; return Array.isArray(v)? v : (v==null?[]:[v]); }
+function acSuz(j){
+  if(!j||typeof j!=='object') return null; if((+j.v||0)>1) return {yeni:true,z:acZ(j.z)}; if(+j.v!==1) return null;
+  const renk=c=>AC_RENK[c]?c:'gri';
+  return {v:1,z:acZ(j.z),surum:acMetin(j.surum,16),takma:acMetin(j.takma,40),model:acMetin(j.model,60),dz:!!j.dz,tz:acZ(j.tz),oz:acZ(j.oz),kap:acMetin(j.kap,12),kesik:acMetin(j.kesik,120),kaynak:acMetin(j.kaynak,60),
+    parca:acDizi(j.parca).slice(0,24).filter(p=>p&&AC_TUR[p.t]).map(p=>({i:acMetin(p.i,60),t:p.t,a:acMetin(p.a,80),k:acMetin(p.k,80),y:acMetin(p.y,120),c:renk(p.c),d:acMetin(p.d,240),x:acMetin(p.x,12)})),
+    olay:acDizi(j.olay).slice(0,40).filter(o=>o&&/^inc-[0-9a-f]{12}$/.test(o.i)).map(o=>({i:o.i,t:acMetin(o.t,10),b:acMetin(o.b,120),p:acMetin(o.p,60),k:renk(o.k),g:AC_GUVEN[o.g]?o.g:'insufficient',d:['acik','cozuldu','bilinmiyor','kod'].includes(o.d)?o.d:'acik',z:acZ(o.z),
+      kn:acDizi(o.kn).slice(0,8).filter(Boolean).map(k=>({m:acMetin(k.m,200),s:acMetin(k.s,80),z:acZ(k.z)})),alt:acDizi(o.alt).slice(0,8).map(String).filter(a=>AC_NEDEN[a]),ad:AC_ADIM[o.ad]?o.ad:'open_reports',mt:acMetin(o.mt,500),r:Math.max(1,Math.min(9999,+o.r||1)),rz:acZ(o.rz),gc:acDizi(o.gc).slice(-6).filter(Boolean).map(g=>({r:+g.r||1,z:acZ(g.z),b:acMetin(g.b,120),n:acMetin(g.n,240)}))})),
+    kara:j.kara&&typeof j.kara==='object'?{i:acMetin(j.kara.i,20),z:acZ(j.kara.z),ornek:acDizi(j.kara.ornek).slice(-240).filter(Array.isArray).map(q=>q.slice(0,9).map(x=>x==null||!isFinite(+x)?null:+x))}:null};
+}
+// ayni olay iki kaynaktan gelirse tek kayit: yeni revizyon / yeni tarih kalir, kanitlar birlesir
+function acBirlestir(a,b){
+  const s=new Map(); for(const o of (a||[]).concat(b||[])){ const e=s.get(o.i); if(!e){ s.set(o.i,o); continue; } const y=(o.r>e.r||(o.r===e.r&&String(o.rz)>String(e.rz)))?o:e, d=y===o?e:o; const kn=y.kn.slice(); d.kn.forEach(k=>{ if(!kn.some(q=>q.m===k.m&&q.s===k.s&&q.z===k.z)&&kn.length<8) kn.push(k); }); s.set(o.i,Object.assign({},y,{kn})); }
+  return [...s.values()];
+}
+function acDurumAd(o){ return o.d==='cozuldu'?['çözüldü','grn']:o.d==='bilinmiyor'?['neden bilinmiyor','']:o.d==='kod'?['hata kodu var','']:['son kayıt','']; }
+function acSinif(o){ return o.d==='bilinmiyor'||o.k==='gri'?'d':o.k==='kirmizi'?'':'a'; }
+// ---- bilgisayarin baglanti durumu: neden uydurulmaz ----
+function acBaglanti(k,simdi,canli){
+  if(canli) return {ad:'ÇEVRİMİÇİ',n:''}; if(!k||!k.ts) return {ad:'ÇEVRİMDIŞI',n:'neden bilinmiyor'};
+  const yas=(simdi/1000)-k.ts; if(k.kap==='windows') return {ad:'ÇEVRİMDIŞI',n:'Windows kapatıldı bildirimi alındı'}; if(k.kap==='panel') return {ad:'ÇEVRİMDIŞI',n:'ACHTUNG kapatıldı bildirimi alındı'}; if(k.kap==='uyku') return {ad:'ÇEVRİMDIŞI',n:'uyku bildirimi alındı'};
+  if(yas<960&&k.taze) return {ad:'CANLI BAĞLANTI YOK',n:'bilgisayar kısa süre önce açıktı'}; return {ad:'ÇEVRİMDIŞI',n:'neden bilinmiyor'};
+}
+/*ACIL-SON*/
+S.ac=null; S.acK={}; S.acRid=''; S.acOlay=''; S.acAt=0; S.acErr=''; S.acTaze=false; S.acCanli={}; S.repSek='oyun';
+function acYukle(){ if(S.ac) return S.ac; let j=null; try{ j=JSON.parse(localStorage.getItem(AC_LS)||'null'); }catch(e){} S.ac=(j&&j.v===1&&j.pc)?j:{v:1,pc:{},usb:[]}; const s=Date.now()-AC_GUN; for(const k in S.ac.pc){ const x=S.ac.pc[k]; if(x.p&&new Date(x.z).getTime()<s){ delete x.p; x.r=0; x.z=''; } if(!x.p&&!(x.ts*1000>s)) delete S.ac.pc[k]; } S.ac.usb=(S.ac.usb||[]).filter(u=>u&&u.at>s); return S.ac; }
+function acSakla(){ try{ localStorage.setItem(AC_LS,JSON.stringify(S.ac)); return true; }catch(e){ return false; } }
+function acAnahtar(){ try{ return JSON.parse(localStorage.getItem('achtung-mobile-acil-k')||'{}'); }catch(e){ return {}; } }
+// anahtar yalnizca onayli telefona, bilgisayar acikken gelir
+function acAnahtarAl(pc,d){
+  if(!d||!d.acil||!/^[0-9a-f]{10,32}$/.test(d.acil.rid||'')||!/^[A-Za-z0-9+/=]{88}$/.test(d.acil.k||'')) return; const k=acAnahtar(); const e=k[d.acil.rid];
+  if(!e||e.k!==d.acil.k){ k[d.acil.rid]={k:d.acil.k,ok:0}; } if(k[d.acil.rid].ok) return;
+  try{ localStorage.setItem('achtung-mobile-acil-k',JSON.stringify(k)); }catch(x){ return; } if(S._acOnay) return; S._acOnay=1;
+  poll0(pc,'acil-anahtar').then(y=>{ S._acOnay=0; if(y&&y.acil==='ok'){ const q=acAnahtar(); if(q[d.acil.rid]){ q[d.acil.rid].ok=1; try{ localStorage.setItem('achtung-mobile-acil-k',JSON.stringify(q)); }catch(x){} } S.acAt=0; acilCek(true); } });
+}
+async function acIste(govde){
+  const enc=new TextEncoder(), body=JSON.stringify(govde), ts=String(Math.floor(Date.now()/1000)), yol='/mob/acil'; const k=await crypto.subtle.importKey('raw',enc.encode(await mobKey()),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const sig=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(ts+'\n'+yol+'\n'+body)))).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const r=await zamanli(fetch(S.defter+yol,{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-mob-ts':ts,'x-mob-sig':sig},body}),15000); if(!r.ok) throw new Error('depo '+r.status); return r.json();
+}
+async function acilCek(zorla){
+  if(!S.defter||!S.master||!window.crypto||!crypto.subtle) return; if(!zorla&&Date.now()-S.acAt<60000) return; if(S._acIs) return S._acIs; S.acAt=Date.now();
+  S._acIs=(async()=>{ const A=acYukle(), once=JSON.stringify(A.pc);
+    try{ const j=await acIste({}), gor={}; if(!j||j.durum!=='ok') throw new Error('yanıt');
+      for(const x of (j.liste||[]).slice(0,8)){ if(!/^[0-9a-f]{10,32}$/.test(x.rid||'')) continue; gor[x.rid]=1; const e=A.pc[x.rid]||(A.pc[x.rid]={r:0,z:''}); e.ts=+x.ts||0; e.kap=String(x.kap||''); e.b=x.b?1:0; e.sil=0;
+        if(+x.r>(+e.r||0)){ try{ const y=await acIste({rid:x.rid}), q=(y.liste||[])[0]; if(q&&q.p&&+q.r>=+x.r&&q.p.length<=350000){ e.r=+q.r; e.z=String(q.z); e.p=q.p; delete e._o; } }catch(z){} } }
+      for(const k in A.pc) if(!gor[k]) A.pc[k].sil=1;      // depodan silinmis: telefondaki kopya, tarihiyle, 30 gun kalir
+      S.acErr=''; S.acTaze=true;
+    }catch(e){ S.acErr=navigator.onLine===false?'Telefon çevrimdışı. Bu, telefonda saklı son kayıttır.':'Rapor deposuna şu an ulaşılamıyor. Bu, telefonda saklı son kayıttır; bilgisayarın arızası anlamına gelmez.'; S.acTaze=false; }
+    acSakla(); S._acIs=null; if(once!==JSON.stringify(A.pc)||S._acErr0!==S.acErr){ S._acErr0=S.acErr; if(S.tab==='list') renderList(); else if(S.tab==='acil') renderAcil(); else if(S.tab==='rep'&&S.repSek==='ariza') renderRep(); }
+  })(); return S._acIs;
+}
+const acBellek={};
+async function acRapor(rid){
+  const A=acYukle(); if(rid.indexOf('usb:')===0){ const u=A.usb.find(x=>'usb:'+x.id===rid); return u?acSuz(u.rap):null; }
+  const e=A.pc[rid]; if(!e||!e.p) return null; const an=rid+'|'+e.r; if(acBellek[an]) return acBellek[an]; const k=acAnahtar()[rid]; if(!k) return {kilit:true};
+  try{ const r=acSuz(JSON.parse(await acCoz(k.k,e.p,acAad(rid,e.r,e.z)))); if(!r) return {kilit:true}; const u=A.usb.filter(x=>r.takma&&x.rap&&x.rap.takma===r.takma); u.forEach(x=>{ const y=acSuz(x.rap); if(y) r.olay=acBirlestir(r.olay,y.olay); }); return acBellek[an]=r; }catch(x){ return {kilit:true}; }
+}
+function acPcler(){      // listede olmayan (kaydi kaldirilmis) kendi bilgisayarlarin da gorunur
+  const A=acYukle(), var1=new Set((S.pcs||[]).map(p=>p.id)), k=acAnahtar(); return Object.keys(A.pc).filter(r=>!var1.has(r)&&k[r]).map(r=>({id:r,ad:A.pc[r].ad||'Bilgisayar',rol:'yonetici',adres:'',key:null,surum:A.pc[r].surum||'',yalniz:true}));
+}
+function acAd(p,r){ return (r&&r.model)||p.ad; }
+const AC_OFF_NOT='Çevrimdışı bilgisayardan yeni ölçüm alınamaz. Açılan rapor, bağlantı kesilmeden önce kaydedilendir.';
+async function acKart(p){
+  // cevrimdisi kart (onayli taslak 1): son baglanti, son rapor, SON RAPORU AC
+  const g=document.getElementById('a_'+p.id), c=document.getElementById('c_'+p.id); if(!g||!c) return; const e=acYukle().pc[p.id]; const m=document.getElementById('mr_'+p.id); if(!e){ return; } if(m) m.style.display='none'; c.classList.add('d'); c.classList.remove('g'); c.style.opacity='1';
+  const r=await acRapor(p.id); if(r&&r.model){ e.ad=p.ad; e.surum=r.surum; } const satir=(a,b)=>`<div class="row"><span class="mut">${a}</span><span class="v">${b}</span></div>`; if(document.getElementById('a_'+p.id)!==g) return;
+  g.innerHTML=satir('Son bağlantı',e.ts?acGun(e.ts*1000):'bilinmiyor')+satir('Son rapor',e.p?acGun(e.z):'yok')+(e.p?`<button class="btn" style="width:100%;margin:10px 0 2px" onclick="event.stopPropagation();acAc('${p.id}')">SON RAPORU AÇ</button>`:'');
+  const n=document.getElementById('acnot'); if(n){ n.textContent=AC_OFF_NOT+(S.acErr?' '+S.acErr:''); n.style.display=''; }
+}
+window.acAc=function(rid,olay){ if(S.tab!=='acil') S.acGeri=''; S.acRid=rid; S.acOlay=olay||''; S.open=null; render('acil'); try{ window.scrollTo(0,0); }catch(e){} acilCek(false); };
+// ---- donanim iskeleti: sematik, durgun (canli animasyon yok) ----
+function acKasa(r){
+  const P=(r&&r.parca)||[], al=t=>P.filter(p=>p.t.indexOf(t)===0), sira=['kirmizi','turuncu','sari','yesil','gri'], enK=l=>l.slice().sort((a,b)=>sira.indexOf(a.c)-sira.indexOf(b.c))[0];
+  const f=[], C=c=>AC_RENK[c]||AC_RENK.gri; let n=0;
+  const kut=(x,y,w,h,p,t,s)=>{ const c=p?p.c:'gri', kl=C(c), kal=(c==='turuncu'||c==='kirmizi')?2.5:1.4, kc=h<30; f.push(`<g ${p?`onclick="acParca('${esc(p.i)}')" style="cursor:pointer"`:''}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${kl}22" stroke="${kl}" stroke-width="${kal}"/><text x="${x+w/2}" y="${y+h/2+(s&&!kc?0:4)}" fill="#eee" font-size="11" font-weight="700" text-anchor="middle">${esc(t)}${s&&kc?' · '+esc(s):''}</text>${s&&!kc?`<text x="${x+w/2}" y="${y+h/2+13}" fill="#9a9aa2" font-size="9.5" text-anchor="middle">${esc(s)}</text>`:''}</g>`); n++; };
+  const so=al('cooling')[0], fan=x=>{ const kl=C(so?so.c:'gri'); f.push(`<g ${so?`onclick="acParca('${esc(so.i)}')"`:''}><circle cx="${x}" cy="42" r="27" fill="none" stroke="${kl}" stroke-width="1.4"/><circle cx="${x}" cy="42" r="7" fill="${kl}44" stroke="${kl}"/>${[0,60,120,180,240,300].map(a=>`<path d="M${x} 42 q10 -14 0 -25" transform="rotate(${a} ${x} 42)" stroke="${kl}" fill="none"/>`).join('')}</g>`); };
+  const dz=!r||!r.parca||r.dz; fan(46); if(dz) fan(292); const v=(p,b)=>p&&p.x?p.x:(b?'—':'');
+  const cp=al('cpu')[0], g=al('gpu'), gp=(g.find(x=>x.c==='kirmizi'||x.c==='turuncu'))||g.find(x=>/nvidia|geforce|rtx|gtx|radeon rx|arc /i.test(x.a))||g[0]; kut(92,16,70,52,cp,'CPU',v(cp,1)); kut(176,16,70,52,gp,'GPU',v(gp,1)); if(!dz) kut(260,16,60,52,null,'KASA','');
+  const rm=al('memory_').slice(0,4), rn=rm.length?rm:[null,null], rh=rn.length>2?(46-3*(rn.length-1))/rn.length:rn.length===1?46:20; let m=0; rn.forEach((p,i)=>kut(92,84+i*(rh+(rn.length>2?3:6)),154,rh,p,p&&p.t==='memory_slot'?'BOŞ YUVA':'RAM '+(++m),''));
+  const ds=al('disk_').slice(0,2), dn=ds.length?ds:[null]; dn.forEach((p,i)=>kut(18,84+i*23.5,60,dn.length>1?22.5:46,p,dn.length>1?'DİSK '+(i+1):(p&&p.t!=='disk_nvme'&&!/SSD/.test(p.y)?'DİSK':'SSD'),dn.length>1?'':v(p,1)));
+  kut(260,84,60,46,null,'Wi-Fi',''); const pw=al('power')[0]; kut(18,146,302,46,pw,pw&&!/pil/i.test(pw.a)?'GÜÇ':'PİL',v(pw,1)); const an=al('board')[0], ak=an&&an.c!=='gri'&&an.c!=='yesil'?C(an.c):'#33333a';
+  return `<svg viewBox="0 0 338 208" style="width:100%;display:block" role="img" aria-label="Donanım şeması, son kayıt"><rect x="1" y="1" width="336" height="206" rx="9" fill="#0d0d10" stroke="${ak}" ${an?`onclick="acParca('${esc(an.i)}')"`:''}/>${f.join('')}</svg>`;
+}
+const acK=(c,t)=>`<span style="color:${AC_RENK[c]==='#55555c'?'#77777f':AC_RENK[c]}">■</span> ${t}`;
+function acSheet(h){ let el=document.getElementById('acsheet'); if(!el){ el=document.createElement('div'); el.id='acsheet'; document.body.appendChild(el); } el.innerHTML=h?`<div class="shbg" onclick="acSheet('')"></div><div class="sheet"><div style="width:40px;height:4px;background:#333;border-radius:2px;margin:0 auto 12px"></div>${h}</div>`:''; }
+window.acSheet=acSheet;
+window.acParca=async function(i){ const r=await acRapor(S.acRid), p=r&&(r.parca||[]).find(x=>x.i===i); if(!p) return; const o=(r.olay||[]).filter(x=>x.p===i&&x.d==='acik');
+  acSheet(`<b style="font-size:16px">${esc(p.a)}</b><div class="mut" style="font-size:12.5px;margin:4px 0 8px">${esc(AC_TUR[p.t])} · ${esc(AC_RENKAD[p.c])}</div><div class="row"><span>${esc(p.d)}</span></div>${p.y?`<div class="row"><span class="mut">${esc(p.y)}</span></div>`:''}${p.k?`<div class="row"><span class="mut">${esc(p.k)}</span></div>`:''}${o.map(x=>`<div class="mi" onclick="acSheet('');acAc('${esc(S.acRid)}','${x.i}')">${esc(x.b)} ›</div>`).join('')}<div class="note" style="padding:8px 0 0">Tarama ${r.tz?acTarih(r.tz,1):'bilinmiyor'} · geçmiş kayıt, canlı değil. Yerleşim şematiktir.</div>`); };
+function acUst(p,r,e,ay){
+  const b=acBaglanti(e?Object.assign({taze:S.acTaze},e):null,Date.now(),S.acCanli[S.acRid]), sat=(a,t)=>`<div class="row"><span class="mut">${a}</span><span class="v">${t}</span></div>`; const son=e&&e.ts?acTarih(e.ts*1000):'bilinmiyor';
+  return `<div class="card d" style="opacity:1"><div class="name" style="margin-bottom:6px">${esc(acAd(p,r))}</div>${ay?`<div class="row" style="border:0;padding-top:0"><span><b>USB RAPORU</b></span><span class="mut" style="font-size:12px">dosyadan alındı</span></div>`:`<div class="row" style="border:0;padding-top:0"><span><span class="dot" style="background:${b.ad==='ÇEVRİMİÇİ'?'#4cc38a':'#5a5a60'}"></span><b>${b.ad}</b></span><span class="mut" style="font-size:12px">${b.n}</span></div>${sat('Son bağlantı',son)}`}${sat('Son rapor',r&&r.z?acTarih(r.z)+(e&&e.ts?acOnce(r.z,e.ts*1000).replace(' önce',' önce'):''):(e&&e.p?acTarih(e.z):'yok'))}</div>`;
+}
+async function renderAcil(){
+  const rid=S.acRid, A=acYukle(), e=A.pc[rid], usb=rid.indexOf('usb:')===0, p=(S.pcs||[]).find(x=>x.id===rid)||{id:rid,ad:(e&&e.ad)||'Bilgisayar'}, r=await acRapor(rid); if(S.tab!=='acil'||S.acRid!==rid) return;
+  if(S.acOlay&&r&&r.olay){ const o=r.olay.find(x=>x.i===S.acOlay); if(o) return acOlayCiz(p,r,o); S.acOlay=''; }
+  const bas=head('● GEÇMİŞ KAYIT')+`<div class="back" style="margin:0 16px 6px" onclick="go('${S.acGeri==='rep'?'rep':'list'}')">‹ ${S.acGeri==='rep'?'Raporlar':'Bilgisayarlar'}</div>`+acUst(p,r&&!r.kilit&&!r.yeni?r:null,e,usb), hata=S.acErr&&!usb?`<div class="note amb" style="margin-bottom:8px">${esc(S.acErr)}</div>`:'';
+  const usbBtn=(kir)=>`<button class="btn${kir?'':' s'}" onclick="acDosyaSec()">USB RAPORUNU İÇE AKTAR…</button>`;
+  if(!r||r.kilit||r.yeni){
+    const t=!r?['Daha önce alınmış rapor bulunamadı.','Şu an ölçüm yapılamıyor. Bilgisayar USB’den açılabiliyorsa kurtarma USB’si ile rapor alıp buraya aktarabilirsin.']:r.yeni?['Bu rapor daha yeni bir sürümle yazılmış.','ACHTUNG MOBILE’ı güncelleyince açılır.']:['Rapor var ama bu telefonda açılamıyor.','Şifre anahtarı bu telefonda yok ya da değişti. Bilgisayar açıldığında uygulamayı bir kez açman yeterli.'];
+    app.innerHTML=bas+hata+`<h3>DONANIM</h3><div style="margin:0 12px 8px">${acKasa(null)}</div><div class="card d" style="opacity:1"><b>${t[0]}</b><div class="mut" style="font-size:13px;margin-top:6px;line-height:19px">${t[1]}</div></div>${usbBtn(true)}<button class="btn s" onclick="acNeYap()">NE YAPMALIYIM?</button>`; return;
+  }
+  const ac=r.olay.filter(o=>o.d==='acik'), en=ac[0]||null, sari=r.parca.some(x=>x.c==='sari'), kn=en&&en.kn.length?en.kn[en.kn.length-1].s:'';
+  const kart=en?`<div class="card ${acSinif(en)}" onclick="acAc('${esc(rid)}','${en.i}')"><b>${esc(en.b)}</b><div class="mut" style="font-size:12.5px;margin-top:4px">Güven: ${AC_GUVEN[en.g]}${kn?' · kaynak: '+esc(kn):''}</div></div>`:`<div class="card d" style="opacity:1"><b>Okunan kayıtlarda uyarı yok</b><div class="mut" style="font-size:12.5px;margin-top:4px;line-height:18px">Bu, bütün parçaların sağlam olduğu anlamına gelmez; test edilmeyen parçalar gri görünür.</div></div>`;
+  const tz=r.tz&&r.z&&(new Date(r.z)-new Date(r.tz))>3600000?`<div class="note" style="font-size:11.5px;margin-bottom:8px">Parça sağlığı ${acTarih(r.tz)} taramasından${r.oz?', sıcaklıklar '+acTarih(r.oz)+' ölçümünden':''}.</div>`:'';
+  app.innerHTML=bas+hata+`<h3>DONANIM · SON KAYIT</h3><div style="margin:0 12px 6px">${acKasa(r)}</div><div class="note" style="font-size:11.5px;margin-bottom:8px">${acK('yesil','test geçti')} &nbsp;${sari?acK('sari','takip et')+' &nbsp;':''}${acK('turuncu','güçlü şüphe')} &nbsp;${acK('kirmizi','kritik')} &nbsp;${acK('gri','ölçülmedi')}</div>${tz}${kart}`
+    +(en?`<div style="display:flex"><button class="btn" style="margin-right:4px" onclick="acAc('${esc(rid)}','${en.i}')">OLAYI AÇ</button><button class="btn s" style="margin-left:4px" onclick="acPaylas('${esc(rid)}')">SERVİSE PAYLAŞ</button></div>`:`<button class="btn s" onclick="acPaylas('${esc(rid)}')">SERVİSE PAYLAŞ</button>`)
+    +(ac.length>1||r.olay.length>ac.length?`<div class="note" style="text-align:center;padding:8px" onclick="S.repSek='ariza';go('rep')">Bütün olaylar (${r.olay.length}) ›</div>`:'')+(r.kesik?`<div class="note">${esc(r.kesik)}</div>`:'');
+}
+function acGraf(k){
+  const o=(k&&k.ornek||[]).filter(q=>q.length>3); if(o.length<2) return ''; const W=320,H=90, x=s=>((s-o[0][0])/Math.max(1,o[o.length-1][0]-o[0][0])*W).toFixed(1), y=v=>(H-Math.max(0,Math.min(100,v))/100*H).toFixed(1);
+  const l=(i,c)=>{ const s=o.filter(q=>q[i]!=null).map(q=>x(q[0])+','+y(q[i])).join(' '); return s?`<polyline points="${s}" fill="none" stroke="${c}" stroke-width="2"/>`:''; };
+  return `<h3>DURUŞTAN ÖNCEKİ ${Math.round(-o[0][0])} SANİYE</h3><div class="card d" style="opacity:1"><svg viewBox="0 0 ${W} ${H+14}" width="100%" style="display:block"><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#26262c"/>${l(3,'#ff3b47')}${l(1,'#58b4ff')}<text x="0" y="${H+12}" fill="#5a5a60" font-size="10">${Math.round(o[0][0])} sn</text><text x="${W}" y="${H+12}" fill="#5a5a60" font-size="10" text-anchor="end">son kayıt</text><text x="${W}" y="10" fill="#5a5a60" font-size="10" text-anchor="end">100°</text></svg><div class="note" style="padding:2px 0 0"><span class="red">━</span> Ekran kartı °C &nbsp; <span class="ice">━</span> İşlemci °C · geçmiş kayıt</div></div>`;
+}
+function acOlayCiz(p,r,o){
+  const gc=o.gc.slice().reverse();
+  app.innerHTML=head('● GEÇMİŞ KAYIT')+`<div class="back" style="margin:0 16px 6px" onclick="${S.acGeri==='rep'?"go('rep')":`acAc('${esc(S.acRid)}')`}">‹ ${S.acGeri==='rep'?'Raporlar':esc(acAd(p,r))}</div><div class="card ${acSinif(o)}" style="opacity:1"><div class="name">${esc(o.b)}</div><div class="mut" style="font-size:12.5px;margin-top:4px">Revizyon ${o.r} · ${acTarih(o.rz||o.z||r.z)}${o.d==='cozuldu'?' · <span class="grn">çözüldü</span>':''}</div></div>${o.mt?`<div class="note" style="margin-bottom:6px">${esc(o.mt)}</div>`:''}
+    <h3>KANITLAR</h3><div class="card">${o.kn.map(k=>`<div class="row"><span>${esc(k.m)}<br><span class="dim" style="font-size:11px">${esc(k.s)}${k.z?' · '+acTarih(k.z):''}</span></span></div>`).join('')||'<div class="row"><span class="dim">Kayıtlı kanıt yok</span></div>'}</div>
+    <h3>BAŞKA NE OLABİLİR</h3><div class="card d" style="opacity:1">${o.alt.map(a=>`<div class="row">${esc(AC_NEDEN[a])}</div>`).join('')||'<div class="row"><span class="dim">Bu kayıttan başka bir olasılık çıkarılamıyor</span></div>'}</div>
+    <h3>SONRAKİ GÜVENLİ ADIM</h3><div class="card g">${esc(AC_ADIM[o.ad])}</div>${r.kara&&r.kara.i===o.i?acGraf(r.kara):''}
+    <h3>NE DEĞİŞTİ</h3><div class="note">${gc.map(g=>`Revizyon ${g.r}${g.z?' · '+acTarih(g.z):''}: “${esc(g.b)}”. Sonra: ${esc(g.n)}.`).join('<br>')||'İlk kayıt; değişiklik yok.'}</div>`;
+}
+window.acNeYap=function(){ acSheet(`<b style="font-size:16px">Ne yapmalıyım?</b>${['Güç kablosunu ve adaptör ışığını kontrol et. Dizüstünde güç düğmesini 30 saniye basılı tutup bırak, sonra yeniden dene.','Ekranda yazı ya da ışık / bip kodu varsa fotoğrafını çek; servis için değerlidir.','ACHTUNG kurtarma USB’n varsa bilgisayarı USB’den başlat, raporu al ve bu uygulamaya aktar.','USB de açılmıyorsa kasayı açma, parçaları sökme: servise götür. Bilgisayar açılmadan yeni ölçüm alınamaz.','BitLocker kurtarma anahtarı istenirse yalnızca Windows’un kendi ekranına yaz. ACHTUNG bu anahtarı hiç istemez.'].map((t,i)=>`<div class="mi" style="font-size:14px;line-height:20px">${i+1}. ${t}</div>`).join('')}`); };
+// ---- Raporlar > Ariza ----
+async function acTum(){ const A=acYukle(), l=[]; for(const rid of Object.keys(A.pc).filter(r=>A.pc[r].p).concat(A.usb.map(u=>'usb:'+u.id))){ const r=await acRapor(rid); if(!r||!r.olay) continue; const p=(S.pcs||[]).find(x=>x.id===rid)||{ad:'Bilgisayar'}; r.olay.forEach(o=>l.push({rid,o,ad:acAd(p,r)})); } const g=new Set(); return l.filter(x=>{ if(g.has(x.o.i)) return false; g.add(x.o.i); return true; }).sort((a,b)=>String(b.o.rz||b.o.z)>String(a.o.rz||a.o.z)?1:-1); }
+async function acListe(box){
+  const l=await acTum(); if(S.tab!=='rep'||S.repSek!=='ariza') return;
+  box.innerHTML=acSeg()+(S.acErr?`<div class="note amb" style="margin-bottom:8px">${esc(S.acErr)}</div>`:'')+(l.map(x=>{ const d=acDurumAd(x.o); return `<div class="card tap ${acSinif(x.o)}" style="opacity:1" onclick="acAc('${esc(x.rid)}','${x.o.i}');S.acGeri='rep'"><div class="row"><b>${esc(x.o.b)}</b></div><div class="row"><span class="mut">${acTarih(x.o.z||x.o.rz)} · ${esc(x.ad)}</span><span class="v ${d[1]}">${d[0]}</span></div></div>`; }).join('')||'<div class="card d" style="opacity:1"><b>Kayıtlı arıza olayı yok.</b><div class="mut" style="font-size:13px;margin-top:6px;line-height:19px">Bilgisayardaki ACHTUNG MOBILE sayfasında “Teknik özeti telefonuma gönder” açıksa olaylar burada görünür. Kayıt olmaması, sorun olmadığını kanıtlamaz.</div></div>')
+    +`<button class="btn s" onclick="acDosyaSec()">USB RAPORUNU İÇE AKTAR…</button><button class="btn s" onclick="acPaylas('')">SERVİSE PAYLAŞ…</button><div class="note">Raporlar telefonda 30 gün kalır. Paylaşımda seri numarası, dosya adı ve hesap bilgisi yoktur.</div>`;
+}
+function acSeg(){ return `<div class="seg">${[['oyun','Oyun'],['ariza','Arıza'],['ark','Arkadaşlar']].map(([k,t])=>`<div class="${S.repSek===k?'on':''}" onclick="S.repSek='${k}';S.repTxt=null;if('${k}'==='oyun')S.repSel='ben';renderRep()">${t}</div>`).join('')}</div>`; }
+// ---- servise paylas: yalnizca kullanici basinca, telefonun kendi paylasim penceresiyle ----
+function acHtml(p,r){
+  const s=(a,b)=>`<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`;
+  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>ACHTUNG servis raporu</title><style>body{font:14px/1.5 Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#111}h1{font-size:20px;border-bottom:3px solid #d1000f}h2{font-size:15px;margin-top:22px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}th{width:32%;background:#f4f4f4}.u{color:#555}</style><h1>ACHTUNG servis raporu</h1><p class="u">Geçmiş kayıttır, canlı ölçüm değildir. Yerel ölçüm ve Windows kayıtlarından kurallarla üretildi; kesin fiziksel tespit servis incelemesi ister.</p><table>${s('Cihaz',acAd(p,r))}${s('Rapor zamanı',acTarih(r.z,1))}${s('Donanım taraması',r.tz?acTarih(r.tz,1):'bilinmiyor')}${s('Okunabilen kaynak',r.kap||'bilinmiyor')}${r.kaynak?s('Kaynak',r.kaynak):''}</table>`
+    +(r.olay.map(o=>`<h2>${esc(o.b)}</h2><table>${s('Durum',AC_RENKAD[o.k]+' · '+acDurumAd(o)[0])}${s('Kök nedene güven',AC_GUVEN[o.g])}${s('Son gözlem',o.z?acTarih(o.z,1):'bilinmiyor')}${s('Açıklama',o.mt||'—')}${o.kn.map((k,i)=>s('Kanıt '+(i+1),k.m+' ('+k.s+(k.z?', '+acTarih(k.z,1):'')+')')).join('')}${s('Başka ne olabilir',o.alt.map(a=>AC_NEDEN[a]).join(', ')||'—')}${s('Güvenli sonraki adım',AC_ADIM[o.ad])}</table>`).join('')||'<p>Okunan kayıtlarda olay yok. Bu, bütün parçaların sağlam olduğunu kanıtlamaz.</p>')
+    +`<h2>Parçalar</h2><table>${r.parca.map(q=>s(AC_TUR[q.t],[q.a,q.y,q.k,AC_RENKAD[q.c],q.d,q.x].filter(Boolean).join(' · '))).join('')}</table><p class="u">Seri numarası, kullanıcı adı, dosya yolu ve ağ adresi içermez.</p></html>`;
+}
+window.acPaylas=async function(rid){
+  if(!rid){ const A=acYukle(), l=Object.keys(A.pc).filter(r=>A.pc[r].p).concat(A.usb.map(u=>'usb:'+u.id)); if(!l.length){ toast('Paylaşılacak rapor yok.'); return; } if(l.length>1){ const h=[]; for(const x of l){ const r=await acRapor(x); if(r&&r.olay) h.push(`<div class="mi" onclick="acSheet('');acPaylas('${esc(x)}')">${esc(acAd({ad:'Bilgisayar'},r))} · ${acTarih(r.z)}</div>`); } acSheet('<b style="font-size:16px">Hangi rapor?</b>'+h.join('')); return; } rid=l[0]; }
+  const r=await acRapor(rid); if(!r||!r.olay){ toast('Bu rapor açılamıyor.'); return; } const p=(S.pcs||[]).find(x=>x.id===rid)||{ad:'Bilgisayar'}, ad='ACHTUNG-servis-raporu-'+acTarih(r.z,1).replace(/[ .]/g,'-')+'.html', f=new File([acHtml(p,r)],ad,{type:'text/html'});
+  try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:'ACHTUNG servis raporu'}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+  const u=URL.createObjectURL(f), a=document.createElement('a'); a.href=u; a.download=ad; a.click(); setTimeout(()=>URL.revokeObjectURL(u),30000); toast('Rapor dosyası indirildi.');
+};
+// ---- USB raporu: kurtarma kapsulu (.zip) ya da kurtarma kaydi (.xml). Dosya telefondan cikmaz ----
+/*USB-BAS*/
+async function acKimlik(tur,anahtar){ const h=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('olay|'+tur+'|'+anahtar))); return tur+'-'+Array.from(h.slice(0,6)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+async function acSha(b){ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b))).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+async function acAc1(b,yontem,boy,sinir){ if(yontem===0) return b; if(yontem!==8) throw new Error('Dosyanın sıkıştırma türü desteklenmiyor.'); if(typeof DecompressionStream==='undefined') throw new Error('Bu telefon sürümü sıkıştırılmış dosya açamıyor. iOS 16.4 / Chrome 103 ya da üstü gerekir.');
+  const rd=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), l=[]; let n=0; for(;;){ const {done,value}=await rd.read(); if(done) break; n+=value.length; if(n>sinir||n>boy){ try{ rd.cancel(); }catch(e){} throw new Error('Kapsülün içeriği sınırdan büyük; açılmadı.'); } l.push(value); } if(n!==boy) throw new Error('Kapsül bozuk.'); const o=new Uint8Array(n); let k=0; l.forEach(x=>{ o.set(x,k); k+=x.length; }); return o; }
+async function acZip(buf){
+  const v=new DataView(buf), u=new Uint8Array(buf); let e=-1; for(let i=u.length-22;i>=0&&i>u.length-66000;i--) if(v.getUint32(i,true)===0x06054b50){ e=i; break; } if(e<0) throw new Error('Kapsül açılamadı: dosya bozuk.');
+  const n=v.getUint16(e+10,true); let q=v.getUint32(e+16,true); if(n>8) throw new Error('Bu bir ACHTUNG RESCUE kapsülü değil.'); const D={}; let top=0;
+  for(let i=0;i<n;i++){ if(q+46>u.length||v.getUint32(q,true)!==0x02014b50) throw new Error('Kapsül açılamadı: dosya bozuk.'); const bay=v.getUint16(q+8,true), y=v.getUint16(q+10,true), sk=v.getUint32(q+20,true), bo=v.getUint32(q+24,true), al=v.getUint16(q+28,true), ek=v.getUint16(q+30,true), no=v.getUint16(q+32,true), of=v.getUint32(q+42,true), ad=new TextDecoder().decode(u.subarray(q+46,q+46+al));
+    if(!/^((manifest|incident|evidence|timeline)\.json|report\.(html|pdf)|sha256\.txt)$/.test(ad)||D[ad]||(bay&1)) throw new Error('Kapsülde beklenmeyen dosya var; açılmadı.'); top+=bo; if(bo>10485760||top>31457280) throw new Error('Kapsülün içeriği sınırdan büyük; açılmadı.');
+    if(of+30>u.length||v.getUint32(of,true)!==0x04034b50) throw new Error('Kapsül açılamadı: dosya bozuk.'); const bs=of+30+v.getUint16(of+26,true)+v.getUint16(of+28,true); if(bs+sk>u.length) throw new Error('Kapsül açılamadı: dosya bozuk.'); D[ad]=await acAc1(u.slice(bs,bs+sk),y,bo,10485760); q+=46+al+ek+no; }
+  return D;
+}
+async function acKapsul(buf){
+  const D=await acZip(buf), T=b=>new TextDecoder().decode(b).replace(/^\ufeff/,''); for(const n of ['manifest.json','incident.json','evidence.json','timeline.json','report.html','sha256.txt']) if(!D[n]) throw new Error('Kapsülde '+n+' yok.');
+  const sg={}; T(D['sha256.txt']).split('\n').forEach(l=>{ const m=l.match(/^([0-9a-f]{64})  ([\w.]+)\s*$/); if(m) sg[m[2]]=m[1]; }); for(const n in D) if(n!=='sha256.txt'&&sg[n]!==await acSha(D[n])) throw new Error('Sağlama uymuyor ('+n+'): kapsül değişmiş ya da bozuk.');
+  const J=n=>{ try{ return JSON.parse(T(D[n])); }catch(e){ throw new Error(n+' okunamadı.'); } }, mf=J('manifest.json'); if(mf.tur!=='achtung-rescue-capsule') throw new Error('Bu bir ACHTUNG RESCUE kapsülü değil.'); if(mf.isDemo) throw new Error('Bu kapsül örnek veri içeriyor.'); if(+mf.schemaVersion>1) throw new Error('Kapsül daha yeni bir sürümle yazılmış; ACHTUNG MOBILE’ı güncelle.');
+  const ev=J('evidence.json'), ic=J('incident.json'), tl=J('timeline.json'), s=ev.son; if(!s) throw new Error('Kapsülde tarama kaydı yok.'); const z=acZ(mf.generatedAt)||acZ(s.Zaman), pr=acDizi(s.Parca).filter(Boolean), ol=[], zt=x=>acZ(x)||'';
+  for(const b of acDizi(s.Bulgu).filter(Boolean)){ const p=pr.find(q=>q.Id===b.componentId); ol.push({i:await acKimlik('inc','acil|'+b.ruleId+'|'+b.componentId),t:'bulgu',b:b.Baslik+(p?' · '+p.Ad:''),p:b.componentId,k:b.severity,g:b.confidence,d:'acik',z:zt(b.observedAtUtc),kn:acDizi(b.evidence).filter(Boolean).map(k=>({m:k.text||(k.code+': '+k.value+' '+(k.unit||'')).trim(),s:k.source,z:zt(k.observedAtUtc)})),alt:acDizi(b.alternativeCauses),ad:b.nextActionCode,mt:b.Metin,r:1,rz:z,gc:[]}); }
+  for(const o of acDizi(tl.olaylar).filter(Boolean)) ol.push(acDurus(o.id,zt(o.observedAtUtc),o.kod,o.ad,acDizi(o.kaynaklar).join(' + '),z));
+  const rk=ic.ramKarar; if(rk&&['yuva','modul','belirsiz','yetersiz'].includes(rk.Kod)) ol.push({i:await acKimlik('inc','acil|RAM-YUVA'),t:'ram',b:'Bellek: '+rk.Baslik,p:'',k:rk.Renk,g:rk.Guven,d:'acik',z,kn:acDizi(ic.ramTest).filter(Boolean).slice(0,8).map(t=>({m:t.Modul+' · '+t.Yuva+': '+(t.Boot==='var'?'Açıldı':t.Boot==='yok'?'Açılmadı (POST başarısız)':'Denenmedi')+(t.Test&&t.Test!=='not_run'?' · bellek testi: '+(t.Test==='passed'?'Geçti':'Hata buldu'):''),s:t.Kaynak==='manual'?'Senin beyanın':t.Kaynak==='service'?'Servis beyanı':'Test kaydı',z})),alt:acDizi(rk.Neden),ad:['yuva','modul'].includes(rk.Kod)?'service':'guided_compare',mt:rk.Metin,r:1,rz:z,gc:[]});
+  const yp=p=>{ const m=acDizi(p.Bilgi).join(' ').match(/yıpranma tahmini %(\d+)/); return m?'%'+Math.max(0,100-+m[1]):''; };
+  return acSuz({v:1,z,surum:mf.surum,takma:s.deviceAlias,model:s.Sistem&&s.Sistem.Model,dz:s.Dizustu,tz:zt(s.Zaman),kap:(s.KapsamOk||0)+'/'+(s.KapsamTop||0),kaynak:'USB raporu',parca:pr.filter(p=>p.Tur!=='os').map(p=>({i:p.Id,t:p.Tur,a:p.Ad,k:p.Konum,y:p.Alt,c:p.Renk,d:p.Durum,x:String(p.Tur).indexOf('disk_')===0?yp(p):''})),olay:ol});
+}
+function acDurus(i,z,kod,ad,kay,rz){ return {i,t:'durus',b:kod?(ad||'Mavi ekran '+kod):'Beklenmeyen duruş',p:'',k:kod?'turuncu':'gri',g:'insufficient',d:kod?'kod':'bilinmiyor',z,kn:[{m:kod?'Hata kodu '+kod:'Windows normal kapanmadığını yazdı; hata kodu yok',s:kay||'Windows olay günlüğü',z}],alt:kod?['driver','module','heat']:['power','freeze','crash'],ad:'open_reports',mt:'Duruşun nedeni bu kayıtla belirlenemiyor.',r:1,rz,gc:[]}; }
+async function acKayit(buf,degisim){
+  // Windows olay kaydi: yalnizca saglayici, olay numarasi, saat ve izinli teknik kod okunur; bilgisayar adi ve serbest metin alinmaz
+  const u=new Uint8Array(buf); let t=(u[0]===0xff&&u[1]===0xfe)?new TextDecoder('utf-16le').decode(u):new TextDecoder().decode(u); t=t.replace(/^\ufeff/,'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''); if(/<!DOCTYPE|<!ENTITY/i.test(t)) throw new Error('Kurtarma kaydı okunamadı.');
+  const x=new DOMParser().parseFromString(t,'text/xml'); if(x.getElementsByTagName('parsererror').length) throw new Error('Kurtarma kaydı okunamadı.'); const L=[], say={};
+  for(const e of Array.from(x.getElementsByTagNameNS('*','Event')).slice(0,6000)){ const al=n=>e.getElementsByTagNameNS('*',n)[0], pr=al('Provider'), id=al('EventID'), tc=al('TimeCreated'); if(!pr||!id||!tc) continue; const P=pr.getAttribute('Name'), I=+id.textContent, d=new Date(tc.getAttribute('SystemTime')); if(isNaN(d)) continue; const T=d.toISOString().replace(/\.\d+Z$/,'Z');
+    if(P==='Microsoft-Windows-WHEA-Logger'&&[1,17,18,19,20,46,47].includes(I)){ const k=[46,47].includes(I)?'bellek':I===17?'pcie':'cpu'; (say[k]=say[k]||[]).push(T); continue; }
+    let kod=''; if(P==='Microsoft-Windows-Kernel-Power'&&I===41){ const q=Array.from(e.getElementsByTagNameNS('*','Data')).find(z=>z.getAttribute('Name')==='BugcheckCode'), n=q&&/^\d+$/.test(q.textContent.trim())?+q.textContent:0; if(n>0) kod='0x'+n.toString(16).padStart(8,'0'); }
+    else if(P==='Microsoft-Windows-WER-SystemErrorReporting'&&I===1001){ const m=(al('Data')?al('Data').textContent:'').match(/^\s*0x([0-9a-fA-F]{8,16})\b/); if(m) kod='0x'+m[1].toLowerCase().replace(/^0+/,'').padStart(8,'0'); } else if(!(P==='EventLog'&&I===6008)) continue; L.push({T,kod}); }
+  L.sort((a,b)=>a.T<b.T?-1:1); const du=[]; for(const e of L){ const s=du[du.length-1]; if(s&&new Date(e.T)-new Date(s.T)<=600000){ if(e.kod) s.kod=e.kod; } else du.push({T:e.T,kod:e.kod}); }
+  const z=new Date(Math.min(Date.now(),degisim||Date.now())).toISOString().replace(/\.\d+Z$/,'Z'), ol=[]; for(const d of du.slice(-20)) ol.push(acDurus(await acKimlik('inc','durus|'+d.T),d.T,d.kod,'','Kurtarma ortamı · Windows olay günlüğü',z));
+  const ad={bellek:['Bellek bölümlü donanım hatası',['module','slot','board_memory_channel','cpu_imc'],'memory_test'],cpu:['İşlemci donanım hatası kaydı',['cpu','overclock','heat','board'],'watch_repeat'],pcie:['PCIe bağlantısında düzeltilmiş hata',['pcie_device','board','driver'],'watch_repeat']};
+  for(const k in say){ const a=say[k].sort(); ol.push({i:await acKimlik('inc','usb|whea|'+k),t:'bulgu',b:ad[k][0],p:'',k:'sari',g:'low',d:'acik',z:a[a.length-1],kn:[{m:'WHEA kaydı: '+a.length,s:'Kurtarma ortamı · Windows olay günlüğü',z:a[a.length-1]}],alt:ad[k][1],ad:ad[k][2],mt:'Hangi parçanın sorumlu olduğu bu kayıttan kesinleşmez.',r:1,rz:z,gc:[]}); }
+  if(!L.length&&!Object.keys(say).length&&!x.getElementsByTagNameNS('*','Event').length) throw new Error('Dosyada Windows olay kaydı yok.');
+  return acSuz({v:1,z,takma:'',model:'USB kaydı',dz:true,tz:'',kap:'olay günlüğü',kaynak:'USB raporu',parca:[],olay:ol});
+}
+/*USB-SON*/
+window.acDosyaSec=function(){ const i=document.createElement('input'); i.type='file'; i.accept='.zip,.xml,application/zip,text/xml,application/xml'; i.style.display='none'; i.onchange=()=>{ const f=i.files&&i.files[0]; i.remove(); if(f) acIceAktar(f); }; document.body.appendChild(i); i.click(); };
+async function acIceAktar(f){
+  try{ if(f.size>20971520) throw new Error('Dosya çok büyük (en çok 20 MB).'); const b=await f.arrayBuffer(), u=new Uint8Array(b); const r=(u[0]===0x50&&u[1]===0x4b)?await acKapsul(b):await acKayit(b,f.lastModified); const A=acYukle(), id=(await acSha(u)).slice(0,16), var1=A.usb.some(x=>x.id===id);
+    if(!var1){ A.usb.push({id,at:Date.now(),rap:r}); A.usb=A.usb.slice(-5); for(const k in acBellek) delete acBellek[k]; if(!acSakla()){ A.usb.pop(); throw new Error('Telefonda yer yok; rapor saklanamadı.'); } } toast(var1?'Bu dosya daha önce alınmış; tekrar eklenmedi.':'Rapor içe aktarıldı.'); acAc('usb:'+id); if(!r.parca.length&&r.olay.length){ S.repSek='ariza'; go('rep'); } }
+  catch(e){ toast((e&&e.message)||'Dosya okunamadı.'); }
+}
+window.acIceAktar=acIceAktar;
+
 // ================= EKRANLAR =================
 function render(tab){
   if(tab) S.tab=tab;
   stopTimers();
   if(!isPaired() || S.addMode){ updateBanner(); return renderPair(); }
-  const f={list:renderList, live:renderLive, alt:renderAlt, hw:renderHw, ark:renderArk, rep:renderRep, set:renderSet, upd:renderUpd}[S.tab]||renderList;
+  const f={list:renderList, live:renderLive, alt:renderAlt, hw:renderHw, ark:renderArk, rep:renderRep, set:renderSet, upd:renderUpd, acil:renderAcil}[S.tab]||renderList;
   f(); renderTabs(); updateBanner();
 }
 function renderTabs(){
   if(!isPaired()){ tabsEl.innerHTML=''; return; }
   const u=updAvail();
-  const cur = S.tab==='hw'?'live' : S.tab==='upd'?'set' : S.tab;
+  const cur = S.tab==='hw'?'live' : S.tab==='upd'?'set' : S.tab==='acil'?(S.acGeri==='rep'?'rep':'list') : S.tab;
   const t=[['list','▣','Bilgisayar'],['live','≋','Canlı']].concat(S.altSeen?[['alt','✎','Altyazı']]:[]).concat([['ark','☺','Arkadaşlar'],['rep','▤','Raporlar'],['set','☰','Ayarlar']]);      // V5: Türkçe altyazı sekmesi (bilgisayar altyazıyı telefona gönderince)
   tabsEl.innerHTML=t.map(([k,ic,lb])=>`<div class="${cur===k?'on':''}" style="position:relative" onclick="go('${k}')">${(k==='set'&&(u.mob||u.desk)&&cur!=='set')?'<span class="dotu"></span>':''}<b>${ic}</b>${lb}</div>`).join('');
 }
-function updAvail(){ return {mob: !!(S.mobLatest && S.mobLatest!==MOB_VER), desk: (S.pcs||[]).some(p=>p.guncelVar)}; }
+function updAvail(){ return rozet(S.mob,S.pcs,S.pcDurum); }
+function tunelde(){ return /trycloudflare\.com$/.test(location.hostname); }
+function zamanli(p,ms){ return Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('zaman')),ms))]); }
+async function mobSayfaCek(){
+  // sabit adres: sayfanin kendisi; tunel: bilgisayardaki sayfa. Onbellek atlanir. Bilgisayarin acik olmasi gerekmez.
+  if(location.protocol.indexOf('http')!==0) return '';
+  const yol=tunelde()?'/app':location.pathname;
+  const r=await zamanli(fetch(yol+'?denetim='+Date.now(),{cache:'no-store'}),12000); if(!r.ok) return '';
+  return await zamanli(r.text(),12000);
+}
+async function mobDenetle(zorla){
+  // surekli zamanlayici yok: uygulama acilinca, one gelince (30 dk'da bir) ve "Yeniden denetle"ye basinca
+  if(!zorla && S.mobAt && Date.now()-S.mobAt<1800000) return S.mob;
+  let k; try{ k=mobKarar(MOB_VER, mobSayfaOku(await mobSayfaCek())); }catch(e){ k={durum:'denetlenemedi'}; }
+  if(k.durum==='denetlenemedi' && !zorla && S.mob.durum==='yeni') return S.mob;
+  S.mob=k; S.mobAt=(k.durum==='denetlenemedi')?0:Date.now(); S.mobSaat=new Date(); updateBanner(); try{ renderTabs(); }catch(e){}
+  return k;
+}
 function updateBanner(){
   if(!updbarEl) return;
   if(!isPaired()){ updbarEl.classList.add('hide'); return; }
@@ -366,7 +630,7 @@ function updateBanner(){
   if((u.mob||u.desk) && S.tab!=='upd'){ updbarEl.innerHTML='● Yeni güncelleme mevcut <span class="x">Güncelleme ›</span>'; updbarEl.classList.remove('hide'); }
   else updbarEl.classList.add('hide');
 }
-window.go=function(k){ if(k==='list') S.open=null; render(k); };
+window.go=function(k){ if(k==='list') S.open=null; if(k!=='acil') S.acGeri=''; render(k); };
 function head(ro){ return `<header><div class="logo">ACHTUNG<i></i></div><span class="v1">${esc(MOB_VER)}</span>${ro?`<span class="ro">${ro}</span>`:''}</header>`; }
 
 function renderPair(){
@@ -399,49 +663,47 @@ async function scanQr(){
 }
 
 function renderList(){
-  const groups={yonetici:[],kullanici:[]};
-  S.pcs.forEach(p=>(groups[p.rol]||groups.yonetici).push(p));
-  const g=S.group;
-  app.innerHTML = head('● YALNIZCA İZLEME') +
-   `<div class="seg"><div class="${g==='yonetici'?'on':''}" onclick="setGroup('yonetici')">YÖNETİCİ PANELİ · ${groups.yonetici.length}</div><div class="${g==='kullanici'?'on':''}" onclick="setGroup('kullanici')">KULLANICI PANELİ · ${groups.kullanici.length}</div></div>`
-   + (groups[g].length? groups[g].map(pcCard).join('') : `<div class="note">Bu grupta bilgisayar yok.${g==='kullanici'?' Arkadaşlar sekmesinden TAKİP ET; arkadaşın onaylayınca burada görünür.':''}</div>`)
-   + ((!S.pcs.length && g==='yonetici')? `<div class="note amb">Bilgisayar görünmüyor. Bilgisayardaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> açık ve durum satırı <b>"● Açık"</b> olmalı (adres yayınlanınca telefon bulur). ${S.lastErr?('<br>Ayrıntı: '+esc(S.lastErr)):''}<br><span class="dim">Yenilemek için bu sekmeye tekrar dokun.</span></div>`:'')
+  const L=(S.pcs||[]).filter(p=>p.rol!=='kullanici').concat(acPcler(),(S.pcs||[]).filter(p=>p.rol==='kullanici'));
+  app.innerHTML = head('') + '<h3>BİLGİSAYARLARIM</h3>'
+   + L.map(pcCard).join('') + `<div class="note" id="acnot" style="margin-bottom:8px;display:none"></div>`
+   + (!L.length? `<div class="note amb">Bilgisayar görünmüyor. Bilgisayardaki ACHTUNG panelinde <b>ACHTUNG MOBILE</b> açık ve durum satırı <b>"● Açık"</b> olmalı (adres yayınlanınca telefon bulur). ${S.lastErr?('<br>Ayrıntı: '+esc(S.lastErr)):''}<br><span class="dim">Yenilemek için bu sekmeye tekrar dokun.</span></div>`:'')
    + `<button class="btn s" onclick="loadPcs()">Yenile</button>
       <button class="btn s" onclick="go_pair()">+ Bilgisayar ekle</button>
       <button class="btn s" onclick="logout()" style="color:#ff6b6b;border-color:#5a2730">Çıkış yap (eşleşmeyi kaldır)</button>
       <div class="note">Kendi bilgisayarların onaysız izlenir. Arkadaşının bilgisayarı için o bir kez izin verir. "Çıkış yap" bu telefondaki eşleşmeyi siler.</div>`;
-  S.pcs.forEach(p=>refreshCard(p));
+  L.forEach(p=>refreshCard(p));
 }
-window.setGroup=function(g){ S.group=g; renderList(); };
 window.go_pair=function(){ S.addMode=true; render(); };
 window.logout=function(){
   if(!confirm('Çıkış yapılsın mı? Bu telefondaki eşleşme bilgisi silinir; yeniden girmek için bağlantı kodunu tekrar okutman gerekir.')) return;
   try{ if(S.timer){clearInterval(S.timer);S.timer=null;} }catch(e){}
   S.owner=null; S.repo=null; S.token=null; S.master=null; S.direct=null; S.defter=null; S._mk=null; S._pairTried=false; S.addMode=false; S.pcs=[]; S.open=null; S.kod=''; S._kodErr=null; S.pcLoaded=false;
-  try{ localStorage.removeItem(LS); }catch(e){}
+  try{ localStorage.removeItem(LS); localStorage.removeItem(AC_LS); localStorage.removeItem('achtung-mobile-acil-k'); }catch(e){} S.ac=null; S.acAt=0;
   try{ toast('Çıkış yapıldı.'); }catch(e){}
   render();
 };
+function guncelSatir(p){ const k=S.pcDurum[p.id]||{}; return k.durum==='yeni'?`<div class="row"><span class="amb">⚠ kurmadığı güncelleme var (${esc(k.surum)})</span><span></span></div>`:''; }
 function pcCard(p){
   return `<div class="card tap ${p.key?'':'d'}" id="c_${p.id}" onclick="openPc('${p.id}')">
     <div class="row"><span class="name">${esc(p.ad)}</span><span id="s_${p.id}" class="mut">…</span></div>
     <div class="row"><span class="mut">${p.rol==='yonetici'?'Yönetici':'Kullanıcı'} · ${esc(p.surum)}</span><span id="pill_${p.id}"></span></div>
-    ${p.guncelVar?`<div class="row"><span class="amb">⚠ kurmadığı güncelleme var (${esc(p.newest)})</span><span></span></div>`:''}
-    <div class="row"><span class="mut">İşlemci · Ekran · Bellek</span><span class="v mut" id="m_${p.id}">—</span></div>
+    <div id="g_${p.id}">${guncelSatir(p)}</div>
+    <div class="row" id="mr_${p.id}"><span class="mut">İşlemci · Ekran · Bellek</span><span class="v mut" id="m_${p.id}">—</span></div><div id="a_${p.id}"></div>
   </div>`;
 }
 async function refreshCard(p){
   const d=await poll(p);
   const se=document.getElementById('s_'+p.id), me=document.getElementById('m_'+p.id), pe=document.getElementById('pill_'+p.id);
   if(!se) return;
-  if(!d||d._off){ se.innerHTML='<span class="dim">● çevrimdışı</span>'; me.textContent='—'; return; }
+  const ge=document.getElementById('g_'+p.id); if(ge) ge.innerHTML=guncelSatir(p);
+  if(!d||d._off){ S.acCanli[p.id]=0; se.innerHTML='<span class="dim">● çevrimdışı</span>'; me.textContent='—'; if(p.rol!=='kullanici') acKart(p); return; }
   const sm0=statusMsg(d); if(sm0){ se.innerHTML=`<span class="${sm0.c}">${esc(sm0.t)}</span>`; me.textContent=''; if(pe)pe.innerHTML=''; return; }
-  se.innerHTML='<span class="grn">● çevrimiçi</span>';
+  se.innerHTML='<span class="grn">● çevrimiçi</span>'; S.acCanli[p.id]=1; { const c=document.getElementById('c_'+p.id); if(c){ c.classList.add('g'); c.classList.remove('d'); } const a=document.getElementById('a_'+p.id); if(a) a.innerHTML=''; const m=document.getElementById('mr_'+p.id); if(m) m.style.display=''; }
   const o=d.olcum||{};
   me.textContent = `%${o.cpu??'—'} · %${o.gpu??'—'} · ${o.memUsed!=null?Math.round(100*o.memUsed/(o.memTotal||1))+'%':'—'}`;
   if(pe){ const gm=(d.ayarlar||[]).find(a=>a.k==='Oyun modu'); pe.innerHTML = d.oyun? `<span class="pill on">${esc(d.oyun)}</span>` : (gm&&gm.on?'<span class="pill on">OYUN MODU</span>':'<span class="pill">boşta</span>'); }
 }
-window.openPc=function(id){ S.open=S.pcs.find(p=>p.id===id)||null; render('live'); };
+window.openPc=function(id){ const y=(S.pcs||[]).find(p=>p.id===id); if(S.acCanli[id]===0&&(!y||y.rol!=='kullanici')&&id!=='direct') return acAc(id); S.open=S.pcs.find(p=>p.id===id)||null; render('live'); };
 
 // ---- CANLI: oyun karti, son 1 saat, WATCHER, paneldeki ayarlar, akis ----
 function chartSvg(h){
@@ -663,11 +925,13 @@ window.arkSend=function(){ const v=(document.getElementById('arkh').value||'').t
 function renderRep(){
   const p=admPc();
   app.innerHTML = head('● RAPORLAR') + `<div id="rep"><div class="note">${p?'Yükleniyor…':'Önce bir bilgisayar eşleştir.'}</div></div>`;
+  if(S.repSek==='ariza'){ acilCek(false); return acListe(document.getElementById('rep')); }
   if(!p) return;
   const draw=(d)=>{
     const box=document.getElementById('rep'); if(!box) return;
     const fr=(d.arkadaslar||[]).filter(x=>(x.raporlar||[]).length || ['arkadas','takip','takipIstek'].includes(x.iliski));      // V4: bütün arkadaşlar sekme olur
-    let html=`<div class="seg" style="overflow-x:auto"><div class="${S.repSel==='ben'?'on':''}" onclick="S.repSel='ben';S.repTxt=null;renderRep()">Ben</div>${fr.map(x=>`<div class="${S.repSel===x.id?'on':''}" onclick="S.repSel='${esc(x.id)}';S.repTxt=null;renderRep()">${esc(x.ad)}</div>`).join('')}</div>`;
+    if(S.repSek==='ark'){ if(!fr.length){ box.innerHTML=acSeg()+'<div class="note">Raporu olan ya da takip ettiğin arkadaş yok.</div>'; return; } if(!fr.some(x=>x.id===S.repSel)) S.repSel=fr[0].id; } else S.repSel='ben';
+    let html=acSeg()+(S.repSel==='ben'?'':`<div class="seg" style="overflow-x:auto">${fr.map(x=>`<div class="${S.repSel===x.id?'on':''}" onclick="S.repSel='${esc(x.id)}';S.repTxt=null;renderRep()">${esc(x.ad)}</div>`).join('')}</div>`);
     if(S.repSel==='ben'){
       const r=d.raporlar||{}; const h=r.hafta||{}, a=r.ay||{};
       const mx=Math.max(1,...(r.oyunlar||[]).map(g=>g.dk));
@@ -697,7 +961,7 @@ function renderRep(){
     box.innerHTML=html;
   };
   if(S.admD && Date.now()-S.admAt<15000) draw(S.admD);
-  poll(p).then(d=>{ if(!d||d._off){ const b=document.getElementById('rep'); if(b&&!S.admD) b.innerHTML=offBox(); return; } if(!statusMsg(d)) draw(d); });
+  poll(p).then(d=>{ if(!d||d._off){ const b=document.getElementById('rep'); if(b&&!S.admD) b.innerHTML=acSeg()+offBox(); return; } if(!statusMsg(d)) draw(d); });
 }
 window.repOpen=async function(id,tur,dosya){
   toast('Rapor açılıyor…'); const d=await poll(admPc(),'ark-rapor',{id,tur,dosya});
@@ -760,67 +1024,83 @@ function renderHw(){
   tick(); S.timer=setInterval(tick,3000);
 }
 
-// ---- GÜNCELLEME sekmesi: mobil uygulama + masaustu, tek ekranda ----
-function renderUpd(){
+// ---- GÜNCELLEME sekmesi: mobil uygulama + masaustu, tek ekranda (V9.5.2: kararlar SURUM DENETIMI blogundan) ----
+function notHtml(n){ const l=Array.isArray(n)?n:String(n||'').split('\n').map(x=>x.trim()).filter(Boolean).slice(0,14); return l.length? `<details><summary class="mut">Yama notları</summary><div class="note" style="white-space:pre-line">${l.map(esc).join('\n')}</div></details>` : ''; }
+function renderUpd(zorla){
   app.innerHTML = head('') + `<div class="back" style="margin:0 16px" onclick="go('set')">‹ Ayarlar</div><h3>GÜNCELLEME</h3><div id="upd"><div class="note">Denetleniyor…</div></div>`;
   const tick=async()=>{
     const box=document.getElementById('upd'); if(!box) return;
+    const kendi=kendiPc(S.pcs), eski={};
+    const mobIs=mobDenetle(true);
+    if(zorla){ for(const p of kendi){ const e=await poll(p); eski[p.id]=e&&e.guncelAt; if(e&&!e._off&&!e.durum&&!e.hata&&e.guncelAt!==undefined){ const c=await poll(p,'guncel-denetle'); if(!c||['basladi','suruyor','kaynak-yok'].indexOf(c.denetim)<0) delete eski[p.id]; } else delete eski[p.id]; } }
     const live=[];
-    for(const p of (S.pcs||[])){ const d=await poll(p); live.push({p,d}); }
-    const onAdmin = live.find(x=>x.d && !x.d._off && x.d.rol==='yonetici') || live.find(x=>x.d && !x.d._off);
-    const latest = S.mobLatest || (onAdmin&&onAdmin.d.mobVer) || '';
-    const mobNew = latest && latest!==MOB_VER;
+    for(const p of (S.pcs||[])){
+      let d=await poll(p);
+      if(zorla && eski[p.id]!==undefined && kendi.indexOf(p)>=0) for(let i=0;i<6 && d && !d._off && d.guncelAt===eski[p.id];i++){ await new Promise(r=>setTimeout(r,2500)); d=await poll(p); }
+      live.push({p,d,k:pcKarar(d)});
+    }
+    const m=await mobIs; if(!document.getElementById('upd')) return;
+    const saat=(S.mobSaat||new Date()).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
     let html = `<div class="seclabel">MOBİL UYGULAMA (bu telefon)</div>`;
-    if(mobNew && onAdmin){
-      window._mobPc = onAdmin.p;
-      html += `<div class="card a"><div class="row"><b>ACHTUNG ${esc(latest)} yayınlandı</b><span class="amb">${esc(latest)}</span></div>`+
-        `<div class="row"><span class="mut">Yüklü: ${esc(MOB_VER)}</span><span></span></div>`+
-        `<button class="btn" onclick="doMobUpdate(window._mobPc)">${esc(latest)}'yi telefona kur</button></div>`;
-    } else {
+    if(S.kurHata) html += `<div class="card a"><div class="row"><b class="amb">${esc(S.kurHata)}</b></div><div class="note">Çalışan sürüm: ${esc(MOB_VER)}. Eski sürüm bozulmadı.</div><button class="btn" onclick="doMobUpdate()">Yeniden dene</button></div>`;
+    if(m.durum==='yeni'){
+      html += `<div class="card a"><div class="row"><b>Yeni sürüm var</b><span class="amb">${esc(MOB_VER)} → ${esc(m.surum)}</span></div>${notHtml(m.notlar)}`+
+        `<button class="btn" onclick="doMobUpdate()">Güncellemeyi yükle</button></div>`;
+    } else if(m.durum==='guncel'){
       html += `<div class="card ok"><div class="row"><b class="grn">Uygulaman güncel</b><span class="grn">✓ ${esc(MOB_VER)}</span></div></div>`;
+    } else {
+      html += `<div class="card"><div class="row"><b>Denetlenemedi</b><span class="mut">Yüklü: ${esc(MOB_VER)}</span></div><div class="note">Yeni sürüm olup olmadığı okunamadı. İnternetini denetleyip yeniden dene.</div></div>`;
     }
     html += `<div class="seclabel">MASAÜSTÜ — ACHTUNG OS (bilgisayarların)</div>`;
     if(!live.length){ html += `<div class="note">Eşleşmiş bilgisayar yok.</div>`; }
     for(const x of live){
-      const nm=esc(x.p.ad);
-      if(x.d && x.d._off){ html += `<div class="card"><div class="row"><b>${nm}</b><span class="mut">çevrimdışı</span></div></div>`; continue; }
-      const guncelVar = x.d? x.d.guncelVar : x.p.guncelVar;
-      if(guncelVar){
+      const nm=esc(x.p.ad)+(kendi.indexOf(x.p)<0?' <span class="mut">(arkadaş)</span>':''), k=x.k;
+      if(k.durum==='cevrimdisi'){ html += `<div class="card"><div class="row"><b>${nm}</b><span class="mut">çevrimdışı</span></div><div class="row"><span class="mut">Son bilinen sürüm: ${esc(x.p.surum||'—')}</span><span></span></div></div>`; continue; }
+      if(k.durum==='denetlenemedi'){ html += `<div class="card"><div class="row"><b>${nm}</b><span class="mut">Denetlenemedi</span></div><div class="row"><span class="mut">Kurulu: ${esc(k.kurulu||x.p.surum||'—')}</span><span></span></div></div>`; continue; }
+      if(k.durum==='yeni'){
         const canKur = !!(x.d && x.d.kurIzin);
         if(x.p&&x.p.id) window['_pc_'+x.p.id]=x.p;
-        html += `<div class="card a"><div class="row"><b>${nm}</b><span class="amb">${esc((x.d&&x.d.guncelSurum)||x.p.newest||'yeni')} hazır</span></div>`+
-          `<div class="row"><span class="mut">Kurulu: ${esc((x.d&&x.d.surum)||x.p.surum)} · çevrimiçi</span><span></span></div>`+
+        html += `<div class="card a"><div class="row"><b>${nm}</b><span class="amb">${esc(k.kurulu||x.p.surum)} → ${esc(k.surum||'yeni')}</span></div>${notHtml(k.notlar)}`+
           (canKur
-            ? `<button class="btn" onclick="doPcInstall(window['_pc_${esc(x.p.id)}'])">Bilgisayara kur</button><div class="note" style="color:var(--dim)">İzin verildiği için uzaktan kurulabilir; kurulum bilgisayarda çalışır.</div>`
+            ? `<button class="btn" onclick="doPcInstall(window['_pc_${esc(x.p.id)}'])">Bilgisayara kur</button><div class="note" style="color:var(--dim)">Kurulum bilgisayarda çalışır; önce geri yükleme noktası ve yedek alınır.</div>`
             : `<div class="row"><span class="pill">Bilgisayarda kurulur</span><span></span></div><div class="note" style="color:var(--dim)">Telefondan kurmak için bilgisayarda ACHTUNG MOBILE &gt; "Telefondan güncelleme kurmaya izin ver"i aç.</div>`)+
           `</div>`;
       } else {
-        html += `<div class="card ok"><div class="row"><b>${nm}</b><span class="grn">✓ ${esc((x.d&&x.d.surum)||x.p.surum)}</span></div><div class="row"><span class="mut">Güncel</span><span></span></div></div>`;
+        html += `<div class="card ok"><div class="row"><b>${nm}</b><span class="grn">✓ ${esc(k.kurulu||x.p.surum)}</span></div><div class="row"><span class="mut">Güncel</span><span></span></div></div>`;
       }
     }
-    html += `<button class="btn ok" onclick="renderUpd()">Yeniden denetle</button>`;
+    html += `<button class="btn ok" onclick="renderUpd(true)">Yeniden denetle</button><div class="note">Son denetim: ${saat}</div>`;
+    const onAdmin = live.find(x=>x.p.rol==='yonetici' && x.k.durum!=='cevrimdisi') || live.find(x=>x.k.durum!=='cevrimdisi');
     if(onAdmin){ window._pushPc=onAdmin.p; html += `<div class="note" style="margin-top:10px">Uygulama kapalıyken de haber almak için <b onclick="enablePush(window._pushPc)" style="color:var(--red)">bildirimleri aç</b>. Yönetici bilgisayarı açıkken gönderir; iOS'ta uygulama ana ekrana ekli olmalı.</div>`; }
     box.innerHTML = html; renderTabs(); updateBanner();
   };
   tick();
 }
-async function doMobUpdate(pc){
+const KUR_LS='achtung-mobile-kur';
+function kurSonucu(bekleyen, calisan){ if(!bekleyen) return ''; const k=surumKiyas(calisan,bekleyen); return (k!==null&&k>=0)? 'tamam' : 'olmadi'; }
+async function doMobUpdate(){
+  // once yeni sayfa eksiksiz iner; ancak ondan sonra eski onbellek birakilir. Eslesme ve ayarlar (localStorage, achtung-cfg) degismez.
+  if(S.kuruluyor) return; S.kuruluyor=true; S.kurHata='';
   try{
-    if(!/trycloudflare\.com$/.test(location.hostname) && location.protocol==='https:'){
-      // sabit adres (GitHub Pages): yeni surum oradan gelir; service worker yenilenir, sayfa yeniden yuklenir
-      // onbellekteki eski sayfa atlanir: sayfa ve service worker sunucudan yeniden alinir, adres sorgusuyla yeniden acilir
-      toast('Güncelleniyor…'); try{ await fetch(location.pathname,{cache:'reload'}); await fetch('sw.js',{cache:'reload'}); const rg=await navigator.serviceWorker.getRegistration(); if(rg) await rg.update(); }catch(e){}
-      try{ if('caches' in window){ for(const k of await caches.keys()){ if(k!=='achtung-cfg') await caches.delete(k); } } }catch(e){}
-      setTimeout(()=>location.replace(location.pathname+'?u='+Date.now()),600); return;
-    }
-    const base=pcBase(pc); if(!base){ toast('Bilgisayar çevrimdışı.'); return; }
-    toast('Güncelleniyor…');
-    const r=await fetch(base+'/app',{cache:'no-store'}); if(!r.ok){ toast('Güncelleme alınamadı.'); return; }
-    const txt=await r.text();
-    if('caches' in window){ try{ const c=await caches.open('achtung-mobile-v2'); await c.put('/app', new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}})); }catch(e){} }
-    setTimeout(()=>location.reload(), 500);
-  }catch(e){ toast('Güncelleme hatası.'); }
+    toast('Güncelleme iniyor…');
+    const txt=await mobSayfaCek(), y=mobSayfaOku(txt);
+    if(!y){ S.kuruluyor=false; S.kurHata='Güncelleme indirilemedi'; renderUpd(); return; }
+    if(surumKiyas(y.surum,MOB_VER)<=0){ S.kuruluyor=false; toast('Uygulaman zaten güncel.'); renderUpd(); return; }
+    try{ localStorage.setItem(KUR_LS,y.surum); }catch(e){}
+    if('caches' in window){ try{
+      const kabuk=new URL(tunelde()?'/app':'./',location.href).href;
+      const c=await caches.open(MOB_CACHE); await c.put(kabuk,new Response(txt,{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+      for(const k of await caches.keys()) if(k.indexOf('achtung-mobile-')===0 && k!==MOB_CACHE) await caches.delete(k);
+    }catch(e){} }
+    try{ const rg=await navigator.serviceWorker.getRegistration(); if(rg) await zamanli(rg.update(),8000); }catch(e){}
+    location.replace((tunelde()?'/app':location.pathname)+'?u='+Date.now());
+  }catch(e){ S.kuruluyor=false; S.kurHata='Güncelleme yüklenemedi'; renderUpd(); }
 }
+(function(){ let b=''; try{ b=localStorage.getItem(KUR_LS)||''; }catch(e){}
+  const r=kurSonucu(b,MOB_VER); if(!r) return;
+  try{ localStorage.removeItem(KUR_LS); }catch(e){}
+  if(r==='tamam') setTimeout(()=>{ try{ toast('Uygulama güncellendi: '+MOB_VER); }catch(e){} },900); else S.kurHata='Kurulum doğrulanamadı';
+})();
 async function doPcInstall(pc){
   if(!pc){ toast('Bilgisayar bulunamadı.'); return; }
   toast('Bilgisayara gönderiliyor…');
@@ -854,7 +1134,8 @@ if(loadCfg()){ if(S.token||(S.defter&&S.master)){ loadPcs(); } else if(S.direct)
 if(isPaired()){ if(S._go){ const g0=S._go; const wait=()=>{ if(S.pcLoaded){ goHedef(g0); } else setTimeout(wait,300); }; render('list'); wait(); } else render('list'); } else { render(); }
 S.listTimer=setInterval(()=>{ if((S.token||(S.defter&&S.master)) && S.tab==='list') loadPcs(); }, 10000);
 // V8.3.1: uygulama öne gelince (bildirime dokununca, ana ekrandan açınca) liste ve adres hemen yenilenir
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && (S.token||(S.defter&&S.master))){ S.addrFixAt=0; loadPcs(); } });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && (S.token||(S.defter&&S.master))){ S.addrFixAt=0; loadPcs(); mobDenetle(false); } });
+setTimeout(()=>mobDenetle(false),2500);
 // uygulama acikken yonetici bilgisayarinin olaylarini 5 sn'de bir denetle (ustten bildirim + sesli bildirim)
 S.bgTimer=setInterval(()=>{ if(document.hidden) return; const p=admPc(); if(p && Date.now()-S.admAt>5000) poll(p); }, 5000);
 try{ if('speechSynthesis' in window) speechSynthesis.getVoices(); }catch(e){}
