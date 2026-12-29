@@ -92,7 +92,7 @@ let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e)
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V7';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; sabit adresteki sayfayla karsilastirilir)
+const MOB_VER='V8';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; sabit adresteki sayfayla karsilastirilir)
 const MOB_NOT=["Bilgisayar açılmasa bile son teknik rapor burada: donanım şeması, bulgu, kanıtlar ve güvenli adım","Raporlar > Arıza: olaylar, servise paylaşma ve USB raporunu içe aktarma","Bağlantı kesilince bildirim (bilgisayarda sen açarsan)","Bilgisayarların tek listede"];
 const MOB_CACHE='achtung-mobile-v7';     // service worker ile ayni ad (Get-MobSwJs)
 // ---- V9.5.2 SURUM DENETIMI: rozet, serit, liste ve ayrinti yalnizca buradan okur ----
@@ -290,31 +290,64 @@ function smBox(d){ const sm=statusMsg(d); return sm? `<div class="card a"><div c
 
 // ---- bilgisayardan durum ----
 async function poll(pc, cmd, extra){
+  const y=yedekOlur(pc)?(S.yedek[pc.id]||null):null;
+  if(y&&Date.now()-y.at<60000){ const c=await yedekSor(pc,cmd,extra); if(c) return c; if(cmd) return {_off:true}; delete S.yedek[pc.id]; }
   let d=await poll0(pc, cmd, extra);
-  if(d&&d._off&&await fixAddr(pc)) d=await poll0(pc, cmd, extra);
+  if((d?d._off:yedekOlur(pc))&&await fixAddr(pc)) d=await poll0(pc, cmd, extra);      // V8: adres bos ise de yenisi aranir
+  if((!d||d._off)&&yedekOlur(pc)){ const c=await yedekSor(pc,cmd,extra); if(c){ S.yedek[pc.id]={at:Date.now()}; return c; } }
   return d;
+}
+// ---- V8: yedek baglanti. Cloudflare tuneli acilamazsa istek, kendi adres defterinden, eslesme anahtariyla uctan uca sifreli gecer ----
+S.yedek={}; S.yedekSon={}; const yedekIs={};
+function yedekOlur(pc){ return !!(pc&&pc.rol==='yonetici'&&pc.id!=='direct'&&/^[0-9a-f]{10,32}$/.test(pc.id)&&S.defter&&S.master&&window.crypto&&crypto.subtle); }
+function bufB64(a){ let s=''; for(let i=0;i<a.length;i+=8192) s+=String.fromCharCode.apply(null,a.subarray(i,i+8192)); return btoa(s); }
+async function yedekKey(rid){
+  const k=await crypto.subtle.importKey('raw',b64ToBuf(S.master),{name:'HMAC',hash:'SHA-512'},false,['sign']); return new Uint8Array(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode('achtung-canli|1|'+rid)));
+}
+async function acSifrele(k, metin, aad){      // acCoz'un karsiligi (RFC 7518 A256CBC-HS512)
+  const en=new TextEncoder(), iv=crypto.getRandomValues(new Uint8Array(16)), ad=en.encode(aad); const ek=await crypto.subtle.importKey('raw',k.slice(32),{name:'AES-CBC'},false,['encrypt']); const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-CBC',iv},ek,en.encode(metin)));
+  const al=new Uint8Array(8); new DataView(al.buffer).setUint32(4,ad.length*8); const m=new Uint8Array(ad.length+16+ct.length+8); m.set(ad); m.set(iv,ad.length); m.set(ct,ad.length+16); m.set(al,ad.length+16+ct.length);
+  const mk=await crypto.subtle.importKey('raw',k.slice(0,32),{name:'HMAC',hash:'SHA-512'},false,['sign']); return bufB64(iv)+'.'+bufB64(ct)+'.'+bufB64(new Uint8Array(await crypto.subtle.sign('HMAC',mk,m)).slice(0,32));
+}
+async function yedekSor(pc, cmd, extra){      // null: yedek yoldan da ulasilamadi
+  if(cmd||S.kod) return yedekSor0(pc,cmd,extra);
+  const e=S.yedekSon[pc.id]; if(e&&Date.now()-e.at<2500) return e.d; if(yedekIs[pc.id]) return yedekIs[pc.id];
+  yedekIs[pc.id]=yedekSor0(pc).then(d=>{ if(d&&!d.durum&&!d.hata) S.yedekSon[pc.id]={at:Date.now(),d}; return d; }).finally(()=>{ delete yedekIs[pc.id]; }); return yedekIs[pc.id];
+}
+async function yedekSor0(pc, cmd, extra){
+  try{
+    const gz=typeof DecompressionStream!=='undefined', q=pollSorgu(pc,cmd,extra), k=await yedekKey(pc.id), n=Array.from(crypto.getRandomValues(new Uint8Array(8))).map(b=>b.toString(16).padStart(2,'0')).join(''), t=Math.floor(Date.now()/1000);
+    const j=await acIste({rid:pc.id,n,t,p:await acSifrele(k,q.s+(gz?'&gz=1':''),'achtung-canli|1|i|'+pc.id+'|'+n+'|'+t)},'/mob/canli'); if(!j||j.durum!=='ok'||!j.p) return null;
+    let b=await acCozHam(k,j.p,'achtung-canli|1|y|'+pc.id+'|'+n); if(b[0]===0x1f) b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const d=JSON.parse(new TextDecoder().decode(b)); pollSonra(pc,cmd,d,q.push); return d;
+  }catch(e){ return null; }
+}
+function pollSorgu(pc, cmd, extra){
+  let s=`dev=${encodeURIComponent(DEV)}&ad=${encodeURIComponent(DEVNAME)}&mv=${encodeURIComponent(MOB_VER)}`;
+  // bildirim aboneligi + tercihler yalnizca bir kez (ve tercih degisince) gider; boylece hizli yanitlayici kullanilir
+  const push = PUSHSUB && !S.pushSent[pc.id] && !cmd;
+  if(push) s+=`&push=${encodeURIComponent(PUSHSUB)}&bp=${PREF.bp}&sh=${PREF.qOn?PREF.sh:0}&eh=${PREF.qOn?PREF.eh:0}`;
+  if(S.kod) s+=`&kod=${encodeURIComponent(S.kod)}`;
+  if(cmd) s+=`&cmd=${encodeURIComponent(cmd)}`;
+  if(extra) for(const k in extra) s+=`&${k}=${encodeURIComponent(extra[k])}`;
+  return {s,push};
 }
 async function poll0(pc, cmd, extra){
   if(!pc||!pc.adres||!pc.key) return null;
   try{
-    let url=`https://${pc.adres}.trycloudflare.com/m?k=${encodeURIComponent(pc.key)}&dev=${encodeURIComponent(DEV)}&ad=${encodeURIComponent(DEVNAME)}&mv=${encodeURIComponent(MOB_VER)}`;
-    // bildirim aboneligi + tercihler yalnizca bir kez (ve tercih degisince) gider; boylece hizli yanitlayici kullanilir
-    const sendPush = PUSHSUB && !S.pushSent[pc.id] && !cmd;
-    if(sendPush) url+=`&push=${encodeURIComponent(PUSHSUB)}&bp=${PREF.bp}&sh=${PREF.qOn?PREF.sh:0}&eh=${PREF.qOn?PREF.eh:0}`;
-    if(S.kod) url+=`&kod=${encodeURIComponent(S.kod)}`;
-    if(cmd) url+=`&cmd=${encodeURIComponent(cmd)}`;
-    if(extra) for(const k in extra) url+=`&${k}=${encodeURIComponent(extra[k])}`;
-    const r=await fetch(url,{cache:'no-store'});
+    const q=pollSorgu(pc,cmd,extra), url=`https://${pc.adres}.trycloudflare.com/m?k=${encodeURIComponent(pc.key)}&${q.s}`;
+    const r=await zamanli(fetch(url,{cache:'no-store'}),15000);
     if(!r.ok) return {_off:true};
-    const d=await r.json();
+    const d=await r.json(); pollSonra(pc,cmd,d,q.push); return d;
+  }catch(e){ return {_off:true}; }
+}
+function pollSonra(pc, cmd, d, sendPush){
     if(sendPush && d && !d.durum && !d.hata) S.pushSent[pc.id]=1;
     if(d && !cmd && !d.durum && !d.hata) acAnahtarAl(pc,d);
     if(d && !cmd){ S.pcDurum[pc.id]=pcKarar(d); updateBanner(); }
     if(d&&d.defter&&DEFTER_RE.test(d.defter)&&d.defter!==S.defter){ S.defter=d.defter; saveCfg(); }
     if(d && !d._off && !d.durum && !d.hata && !S.token && S.direct){ fetchPair(S.direct); }
     if(!cmd && d && !d.durum && !d.hata && pc===admPc()){ S.admD=d; S.admAt=Date.now(); onAdmStatus(d); }
-    return d;
-  }catch(e){ return {_off:true}; }
 }
 function pcBase(pc){ return pc&&pc.adres? `https://${pc.adres}.trycloudflare.com` : ''; }
 function statusMsg(d){
@@ -385,12 +418,13 @@ function acGun(z){ const d=new Date(z), s=new Date(); if(isNaN(d)) return 'bilin
 function acYas(z,simdi){ const dk=Math.floor(((simdi||Date.now())-new Date(z).getTime())/60000); if(!(dk>=0)) return ''; return dk<1?'az önce':dk<60?dk+' dk önce':dk<1440?Math.floor(dk/60)+' saat önce':Math.floor(dk/1440)+' gün önce'; }
 function acOnce(z,ref){ const dk=Math.round((new Date(ref)-new Date(z))/60000); return dk>=1&&dk<1440? ' · '+(dk<60?dk+' dk':Math.floor(dk/60)+' saat')+' önce' : ''; }
 // ---- sifre cozme: RFC 7518 A256CBC-HS512 (once etiket dogrulanir, sonra cozulur) ----
-async function acCoz(k64, paket, aad){
-  const k=b64ToBuf(k64), p=String(paket||'').split('.'); if(k.length!==64||p.length!==3) throw new Error('bicim');
+async function acCoz(k64, paket, aad){ return new TextDecoder().decode(await acCozHam(b64ToBuf(k64),paket,aad)); }
+async function acCozHam(k, paket, aad){
+  const p=String(paket||'').split('.'); if(k.length!==64||p.length!==3) throw new Error('bicim');
   const iv=b64ToBuf(p[0]), ct=b64ToBuf(p[1]), tag=b64ToBuf(p[2]), ad=new TextEncoder().encode(aad); if(iv.length!==16||tag.length!==32||!ct.length||ct.length%16) throw new Error('bicim');
   const al=new Uint8Array(8); new DataView(al.buffer).setUint32(4,ad.length*8); const m=new Uint8Array(ad.length+16+ct.length+8); m.set(ad); m.set(iv,ad.length); m.set(ct,ad.length+16); m.set(al,ad.length+16+ct.length);
   const mk=await crypto.subtle.importKey('raw',k.slice(0,32),{name:'HMAC',hash:'SHA-512'},false,['sign']); const h=new Uint8Array(await crypto.subtle.sign('HMAC',mk,m)); let f=0; for(let i=0;i<32;i++) f|=h[i]^tag[i]; if(f) throw new Error('etiket');
-  const ek=await crypto.subtle.importKey('raw',k.slice(32),{name:'AES-CBC'},false,['decrypt']); return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-CBC',iv},ek,ct));
+  const ek=await crypto.subtle.importKey('raw',k.slice(32),{name:'AES-CBC'},false,['decrypt']); return new Uint8Array(await crypto.subtle.decrypt({name:'AES-CBC',iv},ek,ct));
 }
 function acAad(rid,r,z){ return 'achtung-acil|1|'+rid+'|'+r+'|'+z; }
 // ---- yalnizca bilinen alanlar ve turler alinir; gerisi atilir (rapor ya da USB dosyasi kotu niyetli olsa da) ----
@@ -429,10 +463,10 @@ function acAnahtarAl(pc,d){
   if(!d||!d.acil||!/^[0-9a-f]{10,32}$/.test(d.acil.rid||'')||!/^[A-Za-z0-9+/=]{88}$/.test(d.acil.k||'')) return; const k=acAnahtar(); const e=k[d.acil.rid];
   if(!e||e.k!==d.acil.k){ k[d.acil.rid]={k:d.acil.k,ok:0}; } if(k[d.acil.rid].ok) return;
   try{ localStorage.setItem('achtung-mobile-acil-k',JSON.stringify(k)); }catch(x){ return; } if(S._acOnay) return; S._acOnay=1;
-  poll0(pc,'acil-anahtar').then(y=>{ S._acOnay=0; if(y&&y.acil==='ok'){ const q=acAnahtar(); if(q[d.acil.rid]){ q[d.acil.rid].ok=1; try{ localStorage.setItem('achtung-mobile-acil-k',JSON.stringify(q)); }catch(x){} } S.acAt=0; acilCek(true); } });
+  poll(pc,'acil-anahtar').then(y=>{ S._acOnay=0; if(y&&y.acil==='ok'){ const q=acAnahtar(); if(q[d.acil.rid]){ q[d.acil.rid].ok=1; try{ localStorage.setItem('achtung-mobile-acil-k',JSON.stringify(q)); }catch(x){} } S.acAt=0; acilCek(true); } });
 }
-async function acIste(govde){
-  const enc=new TextEncoder(), body=JSON.stringify(govde), ts=String(Math.floor(Date.now()/1000)), yol='/mob/acil'; const k=await crypto.subtle.importKey('raw',enc.encode(await mobKey()),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+async function acIste(govde,yol){
+  yol=yol||'/mob/acil'; const enc=new TextEncoder(), body=JSON.stringify(govde), ts=String(Math.floor(Date.now()/1000)); const k=await crypto.subtle.importKey('raw',enc.encode(await mobKey()),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const sig=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(ts+'\n'+yol+'\n'+body)))).map(b=>b.toString(16).padStart(2,'0')).join('');
   const r=await zamanli(fetch(S.defter+yol,{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-mob-ts':ts,'x-mob-sig':sig},body}),15000); if(!r.ok) throw new Error('depo '+r.status); return r.json();
 }
