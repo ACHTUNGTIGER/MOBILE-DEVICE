@@ -1,17 +1,17 @@
-// ACHTUNG MOBILE V4 service worker (GitHub Pages ve tunel icin ortak)
-var C='achtung-mobile-v4';
+// ACHTUNG MOBILE V7 service worker (GitHub Pages ve tunel icin ortak)
+var C='achtung-mobile-v7';      // achtung-mobile.html MOB_CACHE ile ayni olmali
  function shell(){ var s=self.registration.scope; return /trycloudflare\.com\/$/.test(s) ? s+'app' : s; }
 self.addEventListener('install',function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll([shell()])}).then(function(){return self.skipWaiting()}).catch(function(){return self.skipWaiting()}))});
-self.addEventListener('activate',function(e){e.waitUntil(Promise.all([caches.keys().then(function(ks){return Promise.all(ks.map(function(k){if(k!==C&&k!=='achtung-cfg')return caches.delete(k)}))}),self.clients.claim()]))});
+self.addEventListener('activate',function(e){e.waitUntil(Promise.all([caches.keys().then(function(ks){return Promise.all(ks.map(function(k){if(k!==C&&k.indexOf('achtung-mobile-')===0)return caches.delete(k)}))}),self.clients.claim()]))});
 self.addEventListener('fetch',function(e){
   if(e.request.method!=='GET') return;
   if(e.request.mode==='navigate'){
-    e.respondWith(fetch(e.request).then(function(r){var rc=r.clone();caches.open(C).then(function(c){c.put(shell(),rc)});return r}).catch(function(){return caches.match(shell())}));
+    e.respondWith(fetch(e.request).then(function(r){if(r.ok){var rc=r.clone();caches.open(C).then(function(c){c.put(shell(),rc)})}return r}).catch(function(){return caches.match(shell())}));
   }
 });
 // bildirim govdesiz gelir (VAPID); olay metni bilgisayardan /olay ile alinir (adres + anahtar uygulamanin kaydettigi cfg.json'da)
 // V8.4: tunel adresi degistiyse (panel yeniden acildi) yeni adres adres defterinden bulunur; bulunamazsa genel metin
-async function olayAl(cfg){ try{ var rr=await fetch(cfg.base+'/olay?k='+encodeURIComponent(cfg.k)+'&dev='+encodeURIComponent(cfg.dev),{cache:'no-store'}); if(rr.ok) return await rr.json(); }catch(x){} return null; }
+async function olayAl(cfg){ try{ var ab=new AbortController(); setTimeout(function(){ab.abort()},7000); var rr=await fetch(cfg.base+'/olay?k='+encodeURIComponent(cfg.k)+'&dev='+encodeURIComponent(cfg.dev),{cache:'no-store',signal:ab.signal}); if(rr.ok) return await rr.json(); }catch(x){} return null; }
 async function adresBul(cfg){
   if(!cfg.defter||!cfg.mk||!cfg.id) return '';
   try{
@@ -24,6 +24,18 @@ async function adresBul(cfg){
     var j=JSON.parse(t); return j.adres?('https://'+j.adres+'.trycloudflare.com'):'';
   }catch(e){ return ''; }
 }
+// V9.5.3: bilgisayara ulasilamiyorsa depodaki nabiz okunur; neden yazilmaz, bilgisayar adi kilit ekraninda gosterilmez
+async function kesikMi(cfg){
+  if(!cfg||!cfg.defter||!cfg.mk) return 0;
+  try{
+    var enc=new TextEncoder(), body='{}', ts=String(Math.floor(Date.now()/1000));
+    var k=await crypto.subtle.importKey('raw',enc.encode(cfg.mk),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    var sg=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',k,enc.encode(ts+'\n/mob/acil\n'+body)))).map(function(b){return b.toString(16).padStart(2,'0')}).join('');
+    var r=await fetch(cfg.defter+'/mob/acil',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-mob-ts':ts,'x-mob-sig':sg},body:body});
+    if(!r.ok) return 0; var j=await r.json(), n=0;
+    (j.liste||[]).forEach(function(x){ if(x.b&&!x.kap&&j.sn-x.ts>=900&&x.ts>n) n=x.ts; }); return n;
+  }catch(e){ return 0; }
+}
 self.addEventListener('push',function(e){
   e.waitUntil((async function(){
     var cfg=null, evs=null, ck=null, cc=null;
@@ -32,6 +44,7 @@ self.addEventListener('push',function(e){
     if(cfg&&cfg.base){ evs=await olayAl(cfg); }
     if(cfg&&evs===null){ var nb=await adresBul(cfg); if(nb&&nb!==cfg.base){ cfg.base=nb; try{ await cc.put(ck,new Response(JSON.stringify(cfg),{headers:{'Content-Type':'application/json'}})); }catch(x){} evs=await olayAl(cfg); } }
     var vib=(cfg&&cfg.vib)?[90,60,90]:undefined;
+    if(!evs||!evs.length){ var ks0=await kesikMi(cfg); if(ks0) return self.registration.showNotification('Bilgisayarın bağlantısı kesildi',{body:'Neden bilinmiyor. Son kayıtlı raporu telefonunda açabilirsin.',tag:'acil-'+ks0,vibrate:vib,data:{go:'acil'}}); }
     if(!evs||!evs.length){ return self.registration.showNotification('ACHTUNG MOBILE',{body:'Bilgisayarından yeni bildirim var. Görmek için dokun.',tag:'ach-genel',vibrate:vib,data:{go:''}}); }
     var ps=[]; evs.slice(-4).forEach(function(ev){ ps.push(self.registration.showNotification(ev.b||'ACHTUNG MOBILE',{body:ev.m||'',tag:ev.tag||'ach',renotify:true,vibrate:vib,data:{go:ev.h||''}})); });
     return Promise.all(ps);
