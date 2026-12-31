@@ -1,4 +1,4 @@
-// ACHTUNG MOBILE V8 service worker (GitHub Pages ve tunel icin ortak)
+// ACHTUNG MOBILE V9 service worker (GitHub Pages ve tunel icin ortak)
 var C='achtung-mobile-v7';      // achtung-mobile.html MOB_CACHE ile ayni olmali
  function shell(){ var s=self.registration.scope; return /trycloudflare\.com\/$/.test(s) ? s+'app' : s; }
 self.addEventListener('install',function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll([shell()])}).then(function(){return self.skipWaiting()}).catch(function(){return self.skipWaiting()}))});
