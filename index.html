@@ -92,7 +92,7 @@ let DEV = ''; try{ DEV=localStorage.getItem('achtung-mobile-dev')||''; }catch(e)
 if(!/^[a-zA-Z0-9]{8,40}$/.test(DEV)){ DEV='d'+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8); try{localStorage.setItem('achtung-mobile-dev',DEV);}catch(e){} }
 let DEVNAME=''; try{ DEVNAME=localStorage.getItem('achtung-mobile-devname')||''; }catch(e){}
 if(!DEVNAME){ DEVNAME = (/iPhone|iPad/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android telefon':'Telefon'); }
-const MOB_VER='V8';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; sabit adresteki sayfayla karsilastirilir)
+const MOB_VER='V9';     // bu mobil uygulamanin surumu (achtung-mobile.html ile artar; sabit adresteki sayfayla karsilastirilir)
 const MOB_NOT=["Bilgisayar açılmasa bile son teknik rapor burada: donanım şeması, bulgu, kanıtlar ve güvenli adım","Raporlar > Arıza: olaylar, servise paylaşma ve USB raporunu içe aktarma","Bağlantı kesilince bildirim (bilgisayarda sen açarsan)","Bilgisayarların tek listede"];
 const MOB_CACHE='achtung-mobile-v7';     // service worker ile ayni ad (Get-MobSwJs)
 // ---- V9.5.2 SURUM DENETIMI: rozet, serit, liste ve ayrinti yalnizca buradan okur ----
@@ -849,6 +849,8 @@ function agoTr(s){ if(!s) return ''; const t=Date.parse(s); if(isNaN(t)) return 
   if(m<60) return Math.max(1,Math.round(m))+' dk önce'; if(m<1440) return Math.round(m/60)+' saat önce'; const d=m/1440; if(d<14) return Math.round(d)+' gün önce'; if(d<60) return Math.round(d/7)+' hafta önce'; return Math.round(d/30)+' ay önce'; }
 function ini(n){ n=String(n||'').replace(/[^\p{L}\p{N}]/gu,''); return (n.slice(0,2)||'?').toUpperCase(); }
 S.arkQ=''; S.arkSheet=null; S.arkMenu=null;
+// V9: takip izni karsi tarafta kapaliysa panel bildirir (kapali: kesin / olasi / istendi)
+function kapaliAd(x){ return x.iliski==='takip'?({kesin:'Takip izni kapalı',olasi:'Takip izni kapalı olabilir',istendi:'Takip izni yeniden istendi'}[x.kapali]||''):''; }
 function arkRow(x,d){
   let col='#8c8c94', bg='#1f1f24', st='', sec=2;
   if(x.iliski==='gelen'){ col='#ffaa00'; bg='#231b0a'; st='seni eklemek istiyor'; sec=0; }
@@ -857,7 +859,7 @@ function arkRow(x,d){
   else if(x.online&&x.oyun){ col='#9be29b'; bg='#1c2b1f'; st='Oyunda · '+x.oyun; sec=1; }
   else if(x.online){ col='#58b4ff'; bg='#0e2233'; st='Çevrimiçi'; sec=1; }
   else st=x.sonTs?('Son çevrimiçi: '+agoTr(x.sonTs)):'Çevrimdışı';
-  if(x.iliski==='takipIstek') st+=' · takip onayı bekleniyor';
+  if(x.iliski==='takipIstek') st+=' · takip onayı bekleniyor'; else if(kapaliAd(x)) st=kapaliAd(x)+' · '+st;
   const right = x.iliski==='gelen' && d.telDavet ? `<span class="ab ok" onclick="event.stopPropagation();arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'1'})">Kabul</span><span class="ab no" onclick="event.stopPropagation();arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'0'})">Ret</span>`
     : (x.okunmamis>0) ? `<span style="background:#d1000f;color:#fff;font-size:11px;padding:1px 7px;border-radius:9px">${x.okunmamis}</span>`
     : x.iliski==='takip' ? '<span class="red" style="font-size:17px">◉</span>'
@@ -939,6 +941,7 @@ function arkSheetDraw(){
     if(x.iliski==='takip'&&fpc) it.push(`<div class="mi" onclick="S.open=S.pcs.find(q=>q.id==='${esc(x.id)}');S.arkSheet=null;render('live')">Canlı izle</div>`);
     if((x.raporlar||[]).length) it.push(`<div class="mi" onclick="S.repSel='${esc(x.id)}';S.repTxt=null;S.arkSheet=null;render('rep')">Raporlar (${(x.raporlar||[]).length})</div>`);
     if(can&&x.iliski==='gelen') it.push(`<div class="mi grn" onclick="arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'1'})">Kabul et</div><div class="mi" onclick="arkCmd('ark-kabul',{key:'${esc(x.key)}',ok:'0'})">Reddet</div>`);
+    if(can&&kapaliAd(x)) it.push(`<div class="mi" onclick="arkCmd('ark-takip',{id:'${esc(x.id)}'})">Takip iznini yeniden iste</div>`);
     if(can&&x.iliski==='arkadas') it.push(`<div class="mi" onclick="arkCmd('ark-takip',{id:'${esc(x.id)}'})">Takip et</div>`);
     if(can&&(x.iliski==='takip'||x.iliski==='takipIstek')) it.push(`<div class="mi" onclick="arkCmd('ark-iptal',{id:'${esc(x.id)}'})">Takibi bitir</div>`);
     if(can) it.push(`<div class="mi red" onclick="if(confirm('${esc(x.ad)} listeden çıkarılsın mı? Takip de biter; raporları bilgisayarda kalır.'))arkCmd('ark-cikar',{key:'${esc(x.key)}'})">Listeden çıkar</div>`);
@@ -987,10 +990,11 @@ function renderRep(){
         box.innerHTML=html; return;
       }
       const list=(x.raporlar||[]).filter(f=>f.tur===S.repTur);
+      if(kapaliAd(x)) html+=`<div class="card a"><div class="row"><b class="amb">${kapaliAd(x)}</b></div><div class="note" style="padding:6px 0 0">${x.kapali==='istendi'?'Arkadaşın kendi panelinden onaylayınca raporları yeniden gelir.':'Yeni raporlar gelmiyor. '+(d.telDavet?'İzni yeniden iste; arkadaşın kendi panelinden onaylamalı.':'Bilgisayarda ARKADAŞLAR > '+esc(x.ad)+' > Takip iznini yeniden iste.')}</div>${d.telDavet&&x.kapali!=='istendi'?`<button class="btn" style="margin:8px 0 2px;width:100%" onclick="arkCmd('ark-takip',{id:'${esc(x.id)}'})">TAKİP İZNİNİ YENİDEN İSTE</button>`:''}</div>`;
       html+=`<div class="seg">${turs.map(([k,l])=>`<div class="${S.repTur===k?'on':''}" onclick="S.repTur='${k}';S.repTxt=null;renderRep()">${l} · ${(x.raporlar||[]).filter(f=>f.tur===k).length}</div>`).join('')}</div>`;
       if(S.repTxt){ html+=`<div class="back" style="margin:4px 16px" onclick="S.repTxt=null;renderRep()">‹ ${esc(S.repTxt.dosya)}</div><div class="log" style="color:#ddd;white-space:pre-wrap;max-height:none">${esc(S.repTxt.metin||'(boş)')}</div>`; }
       else html+= list.map(f=>`<div class="card tap" onclick="repOpen('${esc(x.id)}','${esc(f.tur)}','${esc(f.dosya)}')"><div class="row"><b>${esc(f.dosya.replace(/\.txt$/,''))}</b><span class="mut" style="font-size:12px">${esc(f.t)}</span></div>${f.ozet?`<div class="row"><span class="mut" style="font-size:12px">${esc(f.ozet)}</span><span></span></div>`:''}</div>`).join('') || `<div class="note">Bu türde rapor yok.${x.iliski!=='takip'?' Raporlar takip onaylanınca gelir.':''}</div>`;
-      html+=`<div class="note">Günlük ve oyun raporları 7 gün, haftalık raporlar 1 ay saklanır (yönetici bilgisayarında raporlar\\arkadaslar\\${esc(x.ad)}).</div>`;
+      html+=`<div class="note">Günlük ve oyun raporları 30 gün, haftalık raporlar 62 gün saklanır (yönetici bilgisayarında raporlar\\arkadaslar\\${esc(x.ad)}).</div>`;
     }
     box.innerHTML=html;
   };
